@@ -1,28 +1,21 @@
-RACK: results, 31 December 2026
+RACK: results, 31 December 2026 (updated)
 
-OVERALL: did NOT all pass. tools/rack/check.mjs failed one case. Rack was NOT installed on the Mac and is NOT on the M920.
+OVERALL: all passed at e2d2a89. Rack is installed on this Mac (AU, VST3) and on the M920 (Rack.clap).
 
 JOB 1: the shared library (thegdyne/open-starter): passed
   origin/starter-next was 75646f6.
   Tests, Release: All tests passed (19421438 assertions in 359 test cases).
   Plain push of 75646f6 to main: done (e6b7d32..75646f6).
 
-JOB 2: Rack (thegdyne/rack), commit e5304ce330e2f34078772da20a84fff40af747df
-  Earlier stops, since resolved:
-    1. The first bundle held 9ef134f, not e5304ce. The right bundle was then supplied.
-    2. The push from the Mac was rejected:
-       ! [remote rejected] plugin-start-patch -> plugin-start-patch (refusing to allow an OAuth App to create or
-       update workflow `.github/workflows/build_and_test.yml` without `workflow` scope)
-       The branch was then pushed from the browser session. git ls-remote shows it at e5304ce.
-  open-starter has no plugin-start-patch branch (checked with git ls-remote).
+JOB 2: Rack (thegdyne/rack)
+  Commit: e2d2a89808ac4226fd35735be6ca1e2ba7a60968. It differs from e5304ce in tools/rack/check.mjs only
+  (git diff --stat: 1 file changed, 13 insertions(+), 7 deletions(-)).
+  open-starter has no plugin-start-patch branch.
 
-  Submodules: fetched.
-  Tests, Release, Builds/local: All tests passed (21965607 assertions in 360 test cases). No test failures.
+  Tests, Release, Builds/local, built at e5304ce and not rebuilt: All tests passed (21965607 assertions in 360 test cases).
 
-  node tools/rack/check.mjs Builds/local/Tests: FAILED (exit 1). 1 failure:
-    FAIL  everything turned at random, 4: -15 dB apart at the worst, 0.00 dB in loudness, peak 0.77
-
-  Whole output of check.mjs:
+  node tools/rack/check.mjs Builds/local/Tests at e2d2a89: PASSED (exit 0). No failures.
+  Whole output:
 ----------------------------------------------------------------------
 pass  opens on his start patch
 pass  his start patch, as it opens: -73 dB apart at the worst, 0.00 dB in loudness, peak 0.19
@@ -33,6 +26,7 @@ pass  envelope on Whalesong's cutoff, set off by each note: -78 dB apart at the 
 pass  movement through the matrix: -78 dB apart at the worst, 0.00 dB in loudness, peak 0.12
 pass  echo in time: -83 dB apart at the worst, 0.00 dB in loudness, peak 0.82
 pass  wash held, shimmer, wild: -52 dB apart at the worst (it sings), 0.00 dB in loudness, peak 0.89
+pass  wash held, shimmer, wild, on Calm: -82 dB apart at the worst, 0.00 dB in loudness, peak 0.79
 pass  busy riffs, rests, another scale: -82 dB apart at the worst, 0.00 dB in loudness, peak 0.65
 pass  voice: Waves: -72 dB apart at the worst, 0.00 dB in loudness, peak 0.67
 pass  voice: Filter: -74 dB apart at the worst, 0.00 dB in loudness, peak 0.26
@@ -45,8 +39,10 @@ pass  voice: Chords: -71 dB apart at the worst, 0.00 dB in loudness, peak 0.92
 pass  everything turned at random, 1: -65 dB apart at the worst, 0.00 dB in loudness, peak 0.56
 pass  everything turned at random, 2: -56 dB apart at the worst, 0.01 dB in loudness, peak 0.61
 pass  everything turned at random, 3: -78 dB apart at the worst, 0.00 dB in loudness, peak 0.52
-FAIL  everything turned at random, 4: -15 dB apart at the worst, 0.00 dB in loudness, peak 0.77
-pass  everything turned at random, 5: -56 dB apart at the worst, 0.00 dB in loudness, peak 0.65
+pass  everything turned at random, 4: -15 dB apart at the worst (it sings), 0.00 dB in loudness, peak 0.77
+pass  everything turned at random, 4, on Calm: -69 dB apart at the worst, 0.00 dB in loudness, peak 0.77
+pass  everything turned at random, 5: -56 dB apart at the worst (it sings), 0.00 dB in loudness, peak 0.65
+pass  everything turned at random, 5, on Calm: -56 dB apart at the worst, 0.00 dB in loudness, peak 0.65
 pass  everything turned at random, 6: -79 dB apart at the worst, 0.00 dB in loudness, peak 0.41
 pass  Whalesong howling into itself: -60 dB apart at the worst (it sings), 0.00 dB in loudness, peak 0.83
 pass  blocks of 64: -187 dB from blocks of 128
@@ -54,14 +50,22 @@ pass  blocks of 100: -187 dB from blocks of 128
 pass  blocks of 256: -187 dB from blocks of 128
 pass  blocks of 441: -187 dB from blocks of 128
 pass  blocks of 1024: -187 dB from blocks of 128
-1 NOT THE SAME
+THE SAME as the page
 ----------------------------------------------------------------------
 
-  scripts/build-local.sh: NOT RUN, because the step before it failed.
-  auval: NOT RUN.
-  Compiler warnings from source/capsules/rack: none in the Release build of the Tests target.
-    The AU, VST3 and CLAP targets were not built.
-  Installed on the Mac: no.
-  Linux workstation and scripts/to-synth.sh: NOT RUN. Installed on the M920: no. Bitwig was not restarted.
+  scripts/build-local.sh: passed. AU and VST3 installed on the Mac.
+  auval (-strict, aumf Rack Rmlb), first try: AU VALIDATION SUCCEEDED.
+  Linux workstation: cloned thegdyne/rack at e2d2a89 into ~/src/rack. scripts/to-synth.sh: passed.
+    INSTALLED: Rack.clap, e2d2a89, in ~/.clap on the box
+    sha256 on the box and on the workstation: 46b9424d07eaa900ffec8f8b8c9006b94cbe30b40cd8118984a84fe588ac3f01
+  Bitwig was not restarted.
+  Compiler warnings from source/capsules/rack: none, in the Mac Tests, AU and VST3 builds and the Linux CLAP build.
   Step 7 (main): skipped as asked. main was not pushed.
-  No test or check was changed.
+
+EARLIER IN THIS RUN
+  1. The first bundle held 9ef134f, not e5304ce. The right bundle was then supplied.
+  2. The first push from the Mac was rejected (no `workflow` scope). The browser session pushed the branch.
+  3. At e5304ce check.mjs failed (exit 1), so nothing was installed then. Its one failure:
+       FAIL  everything turned at random, 4: -15 dB apart at the worst, 0.00 dB in loudness, peak 0.77
+     The fix, e2d2a89, came from the browser session. I did not change any test or check.
+     The whole output of that run is in the previous commit of this branch.
