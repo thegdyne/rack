@@ -1,0 +1,450 @@
+RACK: the crash of 31 December 2026, about 19:40 to 19:44, on the M920. Looked only; nothing on the M920 was changed or restarted.
+
+IN SHORT
+  One crash is recorded: Bitwig's SOUND ENGINE (BitwigAudioEngine-X64-AVX2), SIGSEGV at 19:40:47, while Bitwig was quitting.
+  It faulted in base::core::Object::decrementRefCount() (+0x39), called from exit()'s clean-up. Rack.clap is in no frame.
+  Bitwig itself was not killed by a signal: its log shows an orderly quit ("All controllers successfully stopped before
+  application quits"), it exited with code 3, and synth-host.service (Restart=always) started it again at 19:40:49.
+  What asked it to quit is not in the logs. The same "exited with error code: 3" and restart happened twice at 14:52-14:53,
+  before any Rack was on the M920. (Whether the engine also faulted then is not known.)
+  Plugin hosts and panel (WebKitWebProcess): no crash recorded. At 19:46 Bitwig, the engine, both plugin hosts and Rack's
+  panel were all running, started after 19:40:49. Nothing in the logs shows a fault between 19:41 and 19:46.
+
+1. WHICH RACK
+  5b1328c. ~/.clap/Rack.clap (user synth) and the workstation's build have the same sha256:
+    4f99fa430c63631301a10968efc4de5b2fa7d223925f265b186c70965f254de3
+  It was put there at 19:38:01 by scripts/to-synth.sh, while Bitwig was running with the e2d2a89 Rack loaded; Bitwig read the
+  new file's metadata at 19:38:07. The Rack that loaded at 19:41:00, after the restart, is 5b1328c.
+
+2. CORE DUMPS
+  "coredumpctl list --since today" as root: "No coredumps found." So there is no coredumpctl info to give. Bitwig's engine
+  catches its own SIGSEGV and writes this file instead (19:40:47). It has ONE thread, the one that crashed; the other
+  threads' stacks were not saved anywhere.
+----------------------------------------------------------------------
+Crashed with SIGSEGV (11)
+0.    /usr/lib/synth/bitwig/bin/BitwigAudioEngine-X64-AVX2(+0x5bc7c6a) [0x55a81c6a5c6a]
+1.    /usr/lib/synth/bitwig/bin/BitwigAudioEngine-X64-AVX2(+0x5bcb4f0) [0x55a81c6a94f0]
+2.    /lib64/libc.so.6(+0x94070) [0x7f189f280070]
+3.    /usr/lib/synth/bitwig/bin/BitwigAudioEngine-X64-AVX2(_ZNK4base4core6Object17decrementRefCountEv+0x39) [0x55a81c6bb829]
+4.    /lib64/libc.so.6(+0x968ef) [0x7f189f2828ef]
+5.    /lib64/libc.so.6(+0x969ce) [0x7f189f2829ce]
+6.    /lib64/libc.so.6(+0x7d308) [0x7f189f269308]
+7.    /lib64/libc.so.6(__libc_start_main+0x88) [0x7f189f269418]
+8.    /usr/lib/synth/bitwig/bin/BitwigAudioEngine-X64-AVX2(_start+0x25) [0x55a8193754e5]
+----------------------------------------------------------------------
+  libc frames, named with addr2line on a temporary copy of the box's libc (since deleted):
+    +0x94070 __restore_rt (the signal)   +0x968ef __run_exit_handlers   +0x969ce exit
+    +0x7d308 __libc_start_call_main      +0x7d418 __libc_start_main
+  No Rack.clap frames, so step 5 (core file, gdb) did not apply.
+
+3. SYSTEM LOG, 19:30 to 19:46
+  Lines about Bitwig, the plugin host, Rack, WebKit, segfault, abort, assert, out of memory or SELinux, and 20 lines either
+  side of 19:40:47. Login, audit and sudo lines (mostly this investigation's own ssh) are left out. No line reports a
+  segfault of a plugin host or panel, an out of memory kill, or an SELinux denial.
+----------------------------------------------------------------------
+Dec 31 19:40:47 synth start-host[55672]: [2026-12-31 19:40:47.760 info] Process exited with code 0
+Dec 31 19:40:47 synth start-host[55672]: [2026-12-31 19:40:47.760 error] Child process with PID 55684 exited with error code: 3
+Dec 31 19:40:47 synth systemd[1588]: synth-host.service: Consumed 31min 49.607s CPU time over 1h 49min 58.359s wall clock time, 1.6G memory peak.
+Dec 31 19:40:49 synth systemd[1588]: synth-host.service: Scheduled restart job, restart counter is at 1.
+Dec 31 19:40:49 synth systemd[1588]: Stopping synth-rtprio.service - Hold Bitwig AlsaPcm threads at SCHED_FIFO 88...
+Dec 31 19:40:49 synth systemd[1588]: Stopped synth-rtprio.service - Hold Bitwig AlsaPcm threads at SCHED_FIFO 88.
+Dec 31 19:40:49 synth systemd[1588]: synth-rtprio.service: Consumed 1min 10.158s CPU time over 1h 50min 576ms wall clock time, 5.4M memory peak.
+Dec 31 19:40:49 synth systemd[1588]: Started synth-host.service - Synth plugin host.
+Dec 31 19:40:49 synth systemd[1588]: Started synth-rtprio.service - Hold Bitwig AlsaPcm threads at SCHED_FIFO 88.
+Dec 31 19:40:50 synth start-host[83452]: [2026-12-31 19:40:50.034 info] About to start the following process:  /usr/lib/synth/bitwig/bin/show-splash-gtk /usr/lib/synth/bitwig/resources/splash-bitwig-producer.png
+Dec 31 19:40:50 synth start-host[83452]: [2026-12-31 19:40:50.034 info] Child process launched with PID 83462
+Dec 31 19:40:50 synth start-host[83452]: [2026-12-31 19:40:50.034 info] Using ZGC
+Dec 31 19:40:50 synth start-host[83452]: [2026-12-31 19:40:50.034 info] Deleting previous temporary directory contents: /tmp/bitwig-synth
+Dec 31 19:40:50 synth start-host[83452]: [2026-12-31 19:40:50.034 info] Using application settings folder: ~/.BitwigStudio
+Dec 31 19:40:50 synth start-host[83452]: [2026-12-31 19:40:50.034 info] Using application log folder: ~/.BitwigStudio/log
+Dec 31 19:40:50 synth start-host[83452]: [2026-12-31 19:40:50.034 info] Launching application
+Dec 31 19:40:50 synth start-host[83452]: Application arguments:
+Dec 31 19:40:50 synth start-host[83452]: [2026-12-31 19:40:50.034 info] Backing up log file "~/.BitwigStudio/log/BitwigStudio.log" to "~/.BitwigStudio/log/BitwigStudio-previous-run.log"
+Dec 31 19:40:50 synth start-host[83452]: [2026-12-31 19:40:50.034 info] About to start the following process:  /usr/lib/synth/bitwig/bin/BitwigStudio -XX:+UseZGC -XX:+ZGenerational -XX:SoftMaxHeapSize=2g -Xmx12g -Xms300m -Djava.io.tmpdir=/tmp/bitwig-synth -Djava.awt.headless=true -Djdk.io.File.allowDeleteReadOnlyFiles=true --enable-native-access=ALL-UNNAMED -XX:ErrorFile=~/.BitwigStudio/log/bitwig
+Dec 31 19:40:50 synth start-host[83463]: [2026-12-31 19:40:50.034 info] Redirecting stdout to ~/.BitwigStudio/log/BitwigStudio.log
+Dec 31 19:40:50 synth start-host[83463]: [2026-12-31 19:40:50.035 info] Redirecting stderr to ~/.BitwigStudio/log/BitwigStudio.log
+Dec 31 19:40:50 synth start-host[83452]: [2026-12-31 19:40:50.035 info] Child process launched with PID 83463
+----------------------------------------------------------------------
+
+4. BITWIG'S LOGS: the last 200 lines of each file changed today
+  Redacted: package/licence lines, controller and MIDI lines, ids, and everything naming other plugins or projects.
+
+---- BitwigStudio-previous-run.log (the run that quit at 19:40)
+  Note in it: at 18:50:50 Bitwig reported "Plugin misbehaving Rack: ... request_flush() on the AudioThread". That was the
+  e2d2a89 Rack. It is a warning, not a crash, and it is not in the log of the run with 5b1328c.
+[2026-12-31 18:34:10.908 BITWIG_PLUGIN_HOST info] PluginHost: Reading CLAP plugin metadata for ~/.clap/Rack.clap
+[2026-12-31 18:34:10.951 BITWIG_PLUGIN_HOST info] PluginHost: Finished processing metadata commands
+[2026-12-31 18:34:10.951 BITWIG_PLUGIN_HOST info] PluginHost: platform run loop finished
+PluginHost: Metadata main thread shutdown
+[2026-12-31 18:34:10.951 float-library-metadata info] Closing connection with plugin host: The connection should not be kept alive at the end of the command
+[2026-12-31 18:41:03.236 float-document-master info] FloatDocument.isEngineReadyChanged(true->false)
+[2026-12-31 18:41:03.356 float-document-master info] FloatDocument.isEngineReadyChanged(false->true)
+[2026-12-31 18:41:05.759 float-document-master info] FloatDocument.isEngineReadyChanged(true->false)
+[2026-12-31 18:41:05.885 float-document-master info] FloatDocument.isEngineReadyChanged(false->true)
+[2026-12-31 18:41:08.228 float-document-master info] FloatDocument.isEngineReadyChanged(true->false)
+[2026-12-31 18:41:08.259 float-document-master info] FloatDocument.isEngineReadyChanged(false->true)
+[2026-12-31 18:41:20.202 float-document-master info] FloatDocument.isEngineReadyChanged(true->false)
+[2026-12-31 18:41:20.232 float-document-master info] FloatDocument.isEngineReadyChanged(false->true)
+[2026-12-31 18:41:21.752 float-document-master info] FloatDocument.isEngineReadyChanged(true->false)
+[2026-12-31 18:41:21.780 float-document-master info] FloatDocument.isEngineReadyChanged(false->true)
+[2026-12-31 18:41:29.057 notifications info] Analyzing audio...: 
+[2026-12-31 18:41:29.064 Rumination Lab Rack 2 info] Started loading plug-in (0 queued)
+[2026-12-31 18:41:29.064 float-document-master info] Loaded 0 of 1 plug-ins
+[2026-12-31 18:41:29.065 float-document-master info] FloatDocument.isEngineReadyChanged(true->false)
+[2026-12-31 18:41:29.109 Rumination Lab Rack 2 info] Engine loaded plug-in
+[2026-12-31 18:41:29.109 Rumination Lab Rack 2 info] Finished loading plug-in  (0 queued)
+[2026-12-31 18:41:29.109 float-document-master info] Loading all plug-ins took 45 ms
+[2026-12-31 18:41:29.109 float-document-master info] Loaded 1 of 1 plug-ins
+[2026-12-31 18:41:29.113 float-document-master info] FloatDocument.isEngineReadyChanged(false->true)
+[2026-12-31 18:41:30.505 float-document-master info] FloatDocument.isEngineReadyChanged(true->false)
+[2026-12-31 18:41:30.525 float-document-master info] FloatDocument.isEngineReadyChanged(false->true)
+[2026-12-31 18:41:39.178 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 1 button"
+[2026-12-31 18:41:39.389 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 1 button"
+[2026-12-31 18:41:39.525 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 1 button"
+[2026-12-31 18:41:39.750 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 1 button"
+[2026-12-31 18:41:39.855 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 1 button"
+[2026-12-31 18:41:40.169 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 1 button"
+[2026-12-31 18:42:56.548 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Column 1 to row 2"
+[2026-12-31 18:42:58.973 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Column 2 to row 1"
+[2026-12-31 18:43:09.809 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 1 dial 3"
+[2026-12-31 18:45:10.290 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 2 dial 4"
+[2026-12-31 18:45:28.023 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 2 dial 4"
+[2026-12-31 18:45:44.794 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Column 1 to row 2"
+[2026-12-31 18:45:47.605 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Column 1 to row 4"
+[2026-12-31 18:45:55.333 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Column 4 to row 4"
+[2026-12-31 18:45:55.649 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Column 4 to row 4"
+[2026-12-31 18:45:58.112 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Column 4 to row 1"
+[2026-12-31 18:46:02.249 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Parameters"
+[2026-12-31 18:46:07.413 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 4 dial 4"
+[2026-12-31 18:50:28.798 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 5 dial 1"
+[2026-12-31 18:50:35.231 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 5 dial 2"
+[2026-12-31 18:50:36.729 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 5 switch"
+[2026-12-31 18:50:44.969 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 5 switch"
+[2026-12-31 18:50:46.988 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 5 dial 2"
+[2026-12-31 18:50:48.869 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 5 dial 3"
+[2026-12-31 18:50:50.097 float-main-app error] Plugin misbehaving Rack: plugin called clap_host_params.request_flush() on the AudioThread which implies that the plugin is either being called in clap_plugin.process() or being called by clap_plugin_params.flush().
+[2026-12-31 18:50:50.529 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 5 riff"
+[2026-12-31 18:50:55.489 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 5 riff"
+[2026-12-31 18:50:58.969 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 5 switch"
+[2026-12-31 18:51:08.111 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 5 dial 3"
+[2026-12-31 18:51:15.917 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 5 dial 1"
+[2026-12-31 18:51:15.932 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 5 dial 1"
+[2026-12-31 18:51:15.962 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 5 dial 1"
+[2026-12-31 18:51:15.977 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 5 dial 1"
+[2026-12-31 18:51:15.992 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 5 dial 1"
+[2026-12-31 18:51:16.007 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 5 dial 1"
+[2026-12-31 18:51:16.052 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 5 dial 1"
+[2026-12-31 18:51:16.353 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 5 dial 1"
+[2026-12-31 18:51:16.689 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 5 dial 1"
+[2026-12-31 18:55:43.610 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 5 dial 2"
+[2026-12-31 18:55:44.489 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 5 switch"
+[2026-12-31 18:55:51.469 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 5 dial 2"
+[2026-12-31 18:56:01.781 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Column 1 to row 3"
+[2026-12-31 18:56:03.663 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Column 3 to row 1"
+[2026-12-31 18:56:06.493 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 3 dial 1"
+[2026-12-31 18:56:08.105 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Column 3 to row 1"
+[2026-12-31 18:56:11.565 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Column 3 to row 2"
+[2026-12-31 18:56:13.729 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 3 dial 2 moved by"
+[2026-12-31 18:56:17.781 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 3 dial 2 moved"
+[2026-12-31 18:56:18.969 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 3 dial 1"
+[2026-12-31 18:56:20.325 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 3 dial 2"
+[2026-12-31 18:56:24.963 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 3 dial 3"
+[2026-12-31 18:56:27.734 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 3 dial 2"
+[2026-12-31 18:56:35.068 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 6 dial 1"
+[2026-12-31 18:56:35.084 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 6 dial 1"
+[2026-12-31 18:56:35.084 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 6 dial 1"
+[2026-12-31 18:56:35.098 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 6 dial 1"
+[2026-12-31 18:56:35.130 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 6 dial 1"
+[2026-12-31 18:56:35.158 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 6 dial 1"
+[2026-12-31 18:56:35.174 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 6 dial 1"
+[2026-12-31 18:56:35.204 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 6 dial 1"
+[2026-12-31 18:56:35.611 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 6 dial 1"
+[2026-12-31 18:56:35.611 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 6 dial 1"
+[2026-12-31 18:56:35.929 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 6 dial 1"
+[2026-12-31 18:57:55.598 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 3 dial 1"
+[2026-12-31 18:57:57.729 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 3 dial 1 moved by"
+[2026-12-31 18:57:59.337 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 3 dial 1 moved"
+[2026-12-31 18:57:59.649 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 3 dial 1 moved"
+[2026-12-31 18:58:00.417 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 3 dial 1"
+[2026-12-31 18:58:02.889 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 3 switch"
+[2026-12-31 18:58:05.089 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 3 switch"
+[2026-12-31 18:58:16.514 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 6 dial 2"
+[2026-12-31 18:58:18.125 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 6 dial 1"
+[2026-12-31 18:59:28.675 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 5 dial 3"
+[2026-12-31 18:59:50.075 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 5 dial 4"
+[2026-12-31 19:00:03.507 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 5 dial 2"
+[2026-12-31 19:01:13.252 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 3 dial 2 moved"
+[2026-12-31 19:01:15.649 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 2 dial 3"
+[2026-12-31 19:01:16.634 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 2 dial 4"
+[2026-12-31 19:01:18.667 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 3 dial 2 moved"
+[2026-12-31 19:01:19.902 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 3 dial 2"
+[2026-12-31 19:01:27.080 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 1 dial 4"
+[2026-12-31 19:01:27.969 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 1 dial 4 moved by"
+[2026-12-31 19:01:30.048 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 1 dial 4 moved"
+[2026-12-31 19:01:33.824 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 1 dial 4"
+[2026-12-31 19:02:13.657 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Volume"
+[2026-12-31 19:03:07.929 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 1 dial 4"
+[2026-12-31 19:03:21.439 notifications info] Saving project [project]...: 
+[2026-12-31 19:04:00.646 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 2 dial 4"
+[2026-12-31 19:04:02.649 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 4 dial 4"
+[2026-12-31 19:38:07.962 float-library-metadata info] Starting plugin host process with command: /usr/lib/synth/bitwig/bin/BitwigPluginHost-X64-AVX2 metadata 1234 10 2
+PluginHost: Connecting to metadata service with id 10 on port 1234 using id 2
+PluginHost: Metadata connection established
+[2026-12-31 19:38:7.974 BITWIG_PLUGIN_HOST info] PluginHost: Reading CLAP plugin metadata for ~/.clap/Rack.clap
+[2026-12-31 19:38:08.016 float-library-metadata info] Closing connection with plugin host: The connection should not be kept alive at the end of the command
+[2026-12-31 19:38:8.016 BITWIG_PLUGIN_HOST info] PluginHost: Finished processing metadata commands
+[2026-12-31 19:38:8.016 BITWIG_PLUGIN_HOST info] PluginHost: platform run loop finished
+[2026-12-31 19:40:46.737 float-document-master info] Stopping engine for [project]
+[2026-12-31 19:40:46.743 float-gui-widgets info] No current audible project
+[2026-12-31 19:40:46.744 ramona-server error] Connection broken with client:
+	java.io.EOFException
+	at com.bitwig.ramona.serial.A1A.cAX(SourceFile:263)
+	at com.bitwig.ramona.serial.A1A.t3(SourceFile:413)
+	at dfv.PDZ(SourceFile:800)
+	at dfv.sxw(SourceFile:622)
+	at dfv.sxw(SourceFile:603)
+	at com.bitwig.ramona.protocol.FaI.sxw(SourceFile:88)
+	at dgw.Dmn(SourceFile:393)
+	at dgx.run(SourceFile:277)
+
+[2026-12-31 19:40:46.744 float-document-master info] FloatDocument.engineDisconnected()
+[2026-12-31 19:40:46.751 float-document-master info] FloatDocument.isEngineReadyChanged(true->false)
+[2026-12-31 19:40:46.800 float-main-app info] Deleting plug-in undo history directory ~/.BitwigStudio/plugin-undo/[id]...
+[2026-12-31 19:40:46.908 float-gui-widgets info] Engine disconnected from project 14
+[2026-12-31 19:40:46.908 float-gui-widgets info] Engine closed audio device
+[2026-12-31 19:40:47.319 ramona-server error] Connection broken with client:
+	java.net.SocketException: Socket closed
+	at java.base/sun.nio.ch.NioSocketImpl.endRead(Unknown Source)
+	at java.base/sun.nio.ch.NioSocketImpl.implRead(Unknown Source)
+	at java.base/sun.nio.ch.NioSocketImpl.read(Unknown Source)
+	at java.base/sun.nio.ch.NioSocketImpl$1.read(Unknown Source)
+	at java.base/java.net.Socket$SocketInputStream.implRead(Unknown Source)
+	at java.base/java.net.Socket$SocketInputStream.read(Unknown Source)
+	at java.base/java.io.BufferedInputStream.fill(Unknown Source)
+	at java.base/java.io.BufferedInputStream.read1(Unknown Source)
+	at java.base/java.io.BufferedInputStream.read(Unknown Source)
+	at com.bitwig.ramona.serial.A1A.cAX(SourceFile:259)
+	at com.bitwig.ramona.serial.A1A.t3(SourceFile:413)
+	at dfv.PDZ(SourceFile:800)
+	at dfv.sxw(SourceFile:622)
+	at dfv.sxw(SourceFile:603)
+	at com.bitwig.ramona.protocol.FaI.sxw(SourceFile:88)
+	at dgw.Dmn(SourceFile:393)
+	at dgx.run(SourceFile:277)
+
+[2026-12-31 19:40:47.322 float-document-interface info] Terminating engine process 55805
+[2026-12-31 19:40:47.322 float-document-interface info] Requesting shutdown of engine process 55805
+[2026-12-31 19:40:47.322 float-document-interface info] Waiting for engine process 55805 to terminate
+[2026-12-31 19:40:47.363 float-document-interface info] Engine process 55805 terminated
+[2026-12-31 19:40:47.363 float-engine-communication error] Engine process exited with exit code 1
+[2026-12-31 19:40:47.364 float-engine-communication info] Engine process exited without errors
+[2026-12-31 19:40:47.372 X11Display info] X11Display shutdown requested
+[2026-12-31 19:40:47.372 X11Display Epoll info] Closing epoll file descriptor
+[2026-12-31 19:40:47.373 gui-toolkit-core info] Application event loop has finished
+[2026-12-31 19:40:47.373 base-file-notification-linux info] Shutting down inotify event reader
+[2026-12-31 19:40:47.373 info] Requesting inotify event shutdown
+[2026-12-31 19:40:47.373 info] INotify shutdown event received
+[2026-12-31 19:40:47.373 info] closing inotify file descriptor
+[2026-12-31 19:40:47.374 info] FileNotificationSystem deleted
+[2026-12-31 19:40:47.374 inotify Epoll info] Closing epoll file descriptor
+[2026-12-31 19:40:47.374 base-file-notification-linux info] LinuxFileNotificationSystem finished
+[2026-12-31 19:40:47.374 base-file-notification-linux info] inotify event reader shutdown
+
+---- BitwigStudio.log (the run since 19:40:50)
+[2026-12-31 19:40:56.358 float-document-master info] Engine connected to project New 1
+[2026-12-31 19:40:56.379 float-document-master info] FloatDocument.isEngineReadyChanged(false->true)
+[2026-12-31 19:40:56.903 X11Display info] XInput2 scroll device 7: 2 scroll valuator(s), horizontal on 2 increment 1.0, vertical on 3 increment 1.0
+[2026-12-31 19:40:59.015 notifications info] Opening project [project]...: 
+[2026-12-31 19:40:59.784 float-document-master info] Stopping engine for New 1
+[2026-12-31 19:40:59.788 float-gui-widgets info] No current audible project
+[2026-12-31 19:40:59.788 float-document-master info] Starting engine for [project]
+[2026-12-31 19:40:59.788 float-gui-widgets info] Connecting audio engine to project [project]
+[2026-12-31 19:40:59.790 float-gui-widgets info] New audible project 14
+[2026-12-31 19:41:00.044 ramona-server error] Connection broken with client:
+	java.io.EOFException
+	at com.bitwig.ramona.serial.A1A.cAX(SourceFile:263)
+	at com.bitwig.ramona.serial.A1A.t3(SourceFile:413)
+	at dfv.PDZ(SourceFile:800)
+	at dfv.sxw(SourceFile:622)
+	at dfv.sxw(SourceFile:603)
+	at com.bitwig.ramona.protocol.FaI.sxw(SourceFile:88)
+	at dgw.Dmn(SourceFile:393)
+	at dgx.run(SourceFile:277)
+
+[2026-12-31 19:41:00.044 float-document-master info] FloatDocument.engineDisconnected()
+[2026-12-31 19:41:00.047 float-document-master info] FloatDocument.isEngineReadyChanged(true->false)
+[2026-12-31 19:41:00.223 float-gui-widgets info] Engine disconnected from project 13
+[2026-12-31 19:41:00.434 float-document-master info] Engine connected to project [project]
+[2026-12-31 19:41:00.436 float-document-master info] Loaded 0 of 1 plug-ins
+[2026-12-31 19:41:00.440 Rumination Lab Rack 2 info] Started loading plug-in (0 queued)
+[2026-12-31 19:41:00.440 float-document-master info] Loaded 0 of 2 plug-ins
+[2026-12-31 19:41:00.468 notifications info] Loading plugins...: 
+[2026-12-31 19:41:00.582 float-document-master info] Loaded 1 of 2 plug-ins
+[2026-12-31 19:41:00.604 Rumination Lab Rack 2 info] Engine loaded plug-in
+[2026-12-31 19:41:00.604 Rumination Lab Rack 2 info] Finished loading plug-in  (0 queued)
+[2026-12-31 19:41:00.604 float-document-master info] Loaded 2 of 2 plug-ins
+[2026-12-31 19:41:00.604 float-document-master info] Loading all plug-ins took 169 ms
+[2026-12-31 19:41:00.628 float-document-master info] FloatDocument.isEngineReadyChanged(false->true)
+[2026-12-31 19:41:09.257 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Various Changes"
+[2026-12-31 19:41:36.249 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Column 1 to row 1"
+[2026-12-31 19:41:38.109 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 3 dial 4"
+[2026-12-31 19:41:40.407 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 3 dial 2 moved"
+[2026-12-31 19:42:01.767 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Column 1 from"
+[2026-12-31 19:42:04.808 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Column 1 to row 2"
+[2026-12-31 19:42:06.935 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Column 1 to row 3"
+[2026-12-31 19:42:08.910 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Column 1 to row 4"
+[2026-12-31 19:42:10.275 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Column 1 to row 1"
+[2026-12-31 19:42:11.433 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Column 1 to row 3"
+[2026-12-31 19:42:13.367 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Column 1 to row 4"
+[2026-12-31 19:42:23.020 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Parameters"
+[2026-12-31 19:42:26.077 Rumination Lab Rack 2 info] Undoable change made in plug-in "Rack: Change Box 3 dial 4"
+
+---- engine.log
+[2026-12-31 19:40:55.508 BITWIG_ENGINE info] Crash dump will be written to file ~/.BitwigStudio/log/BITWIG_ENGINE_CRASH.txt
+[2026-12-31 19:40:55.509 BITWIG_ENGINE info] Detected instruction set: x64, SSE41, AVX, AVX2
+[2026-12-31 19:40:55.509 BITWIG_ENGINE info] Using /dev/shm/bitwig-posix-synth/BitwigStudio/Engine-1 for POSIX resource management
+[2026-12-31 19:40:55.512 BITWIG_ENGINE info] Using asoundlib-[ip]
+[2026-12-31 19:40:55.513 BITWIG_ENGINE info] Connected to control surface service
+[2026-12-31 19:40:55.513 BITWIG_ENGINE info] Registering modules...
+[2026-12-31 19:40:55.533 BITWIG_ENGINE info] Connecting to Bitwig Studio on port 1234
+[2026-12-31 19:40:56.018 BITWIG_ENGINE info] Loading audio host API ALSA...
+[2026-12-31 19:40:56.018 BITWIG_ENGINE info] Loading audio host API plug-in: Alsa from /usr/lib/synth/bitwig/lib/audio-host-api-plugins/AlsaAudioHostApiPlugin.so
+[2026-12-31 19:40:56.019 BITWIG_ENGINE ALSA info] scanning: hw:0,0
+[2026-12-31 19:40:56.026 BITWIG_ENGINE info] Audio host API ALSA successfully loaded
+[2026-12-31 19:40:56.026 BITWIG_ENGINE ALSA info] scanning: hw:0,0
+[2026-12-31 19:40:56.187 BITWIG_ENGINE info] Creating audio device M6 / USB Audio for API ALSA...
+[2026-12-31 19:40:56.188 BITWIG_ENGINE ALSA info] Alsa Io Device created
+[2026-12-31 19:40:56.188 BITWIG_ENGINE info] Successfully created device M6 / USB Audio for API ALSA
+[2026-12-31 19:40:56.188 BITWIG_ENGINE info] Opening audio device M6 / USB Audio id = M6;USB Audio;USB07fd:000b;USB-Audio;0;0...
+[2026-12-31 19:40:56.188 BITWIG_ENGINE ALSA info]  -- Configuring input PCM
+[2026-12-31 19:40:56.188 BITWIG_ENGINE ALSA info]    `-> channel count: 6
+[2026-12-31 19:40:56.188 BITWIG_ENGINE ALSA info]    `-> chosen pcm access: MMAP_INTERLEAVED
+[2026-12-31 19:40:56.188 BITWIG_ENGINE ALSA info]    `-> chosen pcm format: S32_LE (Signed 32 bit Little Endian)
+[2026-12-31 19:40:56.188 BITWIG_ENGINE ALSA info]    `-> requesting period size: 128
+[2026-12-31 19:40:56.188 BITWIG_ENGINE ALSA info]    `-> using period size: 128
+[2026-12-31 19:40:56.188 BITWIG_ENGINE ALSA info]    `-> chosen periods count: 4
+[2026-12-31 19:40:56.188 BITWIG_ENGINE ALSA info]    `-> trying buffer size: 512
+[2026-12-31 19:40:56.188 BITWIG_ENGINE ALSA info]    `-> using actual buffer size: 512
+[2026-12-31 19:40:56.194 BITWIG_ENGINE ALSA info] ====== DUMP HW_PARAMS ======
+ACCESS: MMAP_INTERLEAVED
+FORMAT: S32_LE
+SUBFORMAT: STD
+FRAME_BITS: 192
+CHANNELS: 6
+RATE: 48000
+PERIOD_TIME: (2666 2667)
+PERIOD_SIZE: 128
+PERIOD_BYTES: 3072
+PERIODS: 4
+BUFFER_TIME: (10666 10667)
+BUFFER_SIZE: 512
+BUFFER_BYTES: 12288
+TICK_TIME: 0
+[2026-12-31 19:40:56.195 BITWIG_ENGINE ALSA info] ============================
+[2026-12-31 19:40:56.195 BITWIG_ENGINE ALSA info] ====== DUMP SW_PARAMS ======
+tstamp_mode: NONE
+tstamp_type: MONOTONIC
+period_step: 1
+avail_min: 128
+start_threshold: -1
+stop_threshold: -1
+silence_threshold: 0
+silence_size: 0
+boundary: 4611686018427387904
+[2026-12-31 19:40:56.195 BITWIG_ENGINE ALSA info] ============================
+[2026-12-31 19:40:56.195 BITWIG_ENGINE ALSA info]  -- Configuring output PCM
+[2026-12-31 19:40:56.195 BITWIG_ENGINE ALSA info]    `-> channel count: 4
+[2026-12-31 19:40:56.195 BITWIG_ENGINE ALSA info]    `-> chosen pcm access: MMAP_INTERLEAVED
+[2026-12-31 19:40:56.195 BITWIG_ENGINE ALSA info]    `-> chosen pcm format: S32_LE (Signed 32 bit Little Endian)
+[2026-12-31 19:40:56.195 BITWIG_ENGINE ALSA info]    `-> requesting period size: 128
+[2026-12-31 19:40:56.195 BITWIG_ENGINE ALSA info]    `-> using period size: 128
+[2026-12-31 19:40:56.195 BITWIG_ENGINE ALSA info]    `-> chosen periods count: 2
+[2026-12-31 19:40:56.195 BITWIG_ENGINE ALSA info]    `-> trying buffer size: 256
+[2026-12-31 19:40:56.195 BITWIG_ENGINE ALSA info]    `-> using actual buffer size: 512
+[2026-12-31 19:40:56.195 BITWIG_ENGINE ALSA info] ====== DUMP HW_PARAMS ======
+ACCESS: MMAP_INTERLEAVED
+FORMAT: S32_LE
+SUBFORMAT: STD
+FRAME_BITS: 128
+CHANNELS: 4
+RATE: 48000
+PERIOD_TIME: (2666 2667)
+PERIOD_SIZE: 128
+PERIOD_BYTES: 2048
+PERIODS: 4
+BUFFER_TIME: (10666 10667)
+BUFFER_SIZE: 512
+BUFFER_BYTES: 8192
+TICK_TIME: 0
+[2026-12-31 19:40:56.195 BITWIG_ENGINE ALSA info] ============================
+[2026-12-31 19:40:56.195 BITWIG_ENGINE ALSA info] ====== DUMP SW_PARAMS ======
+tstamp_mode: ENABLE
+tstamp_type: MONOTONIC
+period_step: 1
+avail_min: 384
+start_threshold: -1
+stop_threshold: -1
+silence_threshold: 0
+silence_size: 0
+boundary: 4611686018427387904
+[2026-12-31 19:40:56.195 BITWIG_ENGINE ALSA info] ============================
+[2026-12-31 19:40:56.195 BITWIG_ENGINE ALSA info]  -> current period size: 128
+ -> current input buffer size: 512
+ -> current output buffer size: 512
+[2026-12-31 19:40:56.196 BITWIG_ENGINE ALSA info] open device succeed
+[2026-12-31 19:40:56.196 BITWIG_ENGINE info] Starting processing for device M6 / USB Audio...
+[2026-12-31 19:40:56.196 BITWIG_ENGINE info] Started processing for device M6 / USB Audio
+[2026-12-31 19:40:56.196 BITWIG_ENGINE info] Connecting to active project 13...
+[2026-12-31 19:40:56.196 BITWIG_ENGINE info] Opening audio device Dummy Silent Device for Project 13 id = dummy...
+[2026-12-31 19:40:56.196 BITWIG_ENGINE info] Starting processing for device Dummy Silent Device for Project 13...
+[2026-12-31 19:40:56.196 BITWIG_ENGINE info] Started processing for device Dummy Silent Device for Project 13
+[2026-12-31 19:40:56.328 BITWIG_ENGINE info] Media queue started
+[2026-12-31 19:40:56.354 BITWIG_ENGINE info] Connected to project 13
+[2026-12-31 19:40:56.354 BITWIG_ENGINE info] Engine switched to device M6 / USB Audio
+[2026-12-31 19:40:56.354 BITWIG_ENGINE info] Stopping processing for device Dummy Silent Device for Project 13...
+[2026-12-31 19:40:56.356 BITWIG_ENGINE info] Stopped processing for device Dummy Silent Device for Project 13
+[2026-12-31 19:41:0.024 BITWIG_ENGINE info] Starting processing for device Dummy Silent Device for Project 13...
+[2026-12-31 19:41:0.024 BITWIG_ENGINE info] Started processing for device Dummy Silent Device for Project 13
+[2026-12-31 19:41:0.024 BITWIG_ENGINE info] Engine switched to device Dummy Silent Device for Project 13
+[2026-12-31 19:41:0.024 BITWIG_ENGINE info] Disconnecting from project 13
+[2026-12-31 19:41:0.025 BITWIG_ENGINE info] Shutting down engine for project 13
+[2026-12-31 19:41:0.029 BITWIG_ENGINE info] Stopping processing for device Dummy Silent Device for Project 13...
+[2026-12-31 19:41:0.032 BITWIG_ENGINE info] Stopped processing for device Dummy Silent Device for Project 13
+[2026-12-31 19:41:0.032 BITWIG_ENGINE info] Closing device Dummy Silent Device for Project 13...
+[2026-12-31 19:41:0.032 BITWIG_ENGINE info] Scheduling project delete
+[2026-12-31 19:41:0.032 BITWIG_ENGINE info] Deleting project
+[2026-12-31 19:41:0.032 BITWIG_ENGINE info] Project deleted
+[2026-12-31 19:41:0.033 BITWIG_ENGINE info] Project disconnecting from has been deleted
+[2026-12-31 19:41:0.033 BITWIG_ENGINE info] Disconnected from project 13
+[2026-12-31 19:41:0.033 BITWIG_ENGINE info] Connecting to active project 14...
+[2026-12-31 19:41:0.033 BITWIG_ENGINE info] Opening audio device Dummy Silent Device for Project 14 id = dummy...
+[2026-12-31 19:41:0.033 BITWIG_ENGINE info] Starting processing for device Dummy Silent Device for Project 14...
+[2026-12-31 19:41:0.033 BITWIG_ENGINE info] Started processing for device Dummy Silent Device for Project 14
+[2026-12-31 19:41:0.365 BITWIG_ENGINE info] LLVM: using MCPU: skylake
+[2026-12-31 19:41:0.365 BITWIG_ENGINE info] LLVM: using triple: x86_64-unknown-linux-gnu
+[2026-12-31 19:41:0.365 BITWIG_ENGINE info] LLVM CPU Features: +prfchw,-cldemote,+avx,+aes,+sahf,+pclmul,-xop,+crc32,-amx-fp8,+xsaves,-avx512fp16,-usermsr,-sm4,-egpr,+sse4.1,-avx512ifma,+xsave,+sse4.2,-tsxldtrk,-sm3,-ptwrite,-widekl,-movrs,+invpcid,+64bit,+xsavec,-avx10.1-512,-avx512vpopcntdq,+cmov,-avx512vp2intersect,-avx512cd,+movbe,-avxvnniint8,-ccmp,-amx-int8,-kl,-avx10.1-256,-sha512,-avxvnni,
+[2026-12-31 19:41:0.429 BITWIG_ENGINE info] Connected to project 14
+[2026-12-31 19:41:0.430 BITWIG_ENGINE info] Engine switched to device M6 / USB Audio
+[2026-12-31 19:41:0.430 BITWIG_ENGINE info] Stopping processing for device Dummy Silent Device for Project 14...
+[2026-12-31 19:41:0.430 BITWIG_ENGINE info] Stopped processing for device Dummy Silent Device for Project 14
+[2026-12-31 19:41:0.510 BITWIG_ENGINE info] Child process launched with PID 83691
+[2026-12-31 19:41:0.518 BITWIG_ENGINE info] Plug-in host process successfully initialized
+[2026-12-31 19:41:0.518 BITWIG_ENGINE info] Creating plugin audio thread proxy 0
+[2026-12-31 19:41:0.518 BITWIG_PLUGIN_HOST info] PluginHost: Starting new audio thread for processing plugin 0
+[2026-12-31 19:41:0.519 BITWIG_ENGINE info] About to start the following process:  /usr/lib/synth/bitwig/bin/BitwigPluginHost-X64-AVX2 host Rumination-Lab-Rack 83565-2 8 48000 128 not-dpi-aware 163847
+[2026-12-31 19:41:0.519 BITWIG_ENGINE info] Child process launched with PID 83704
+[2026-12-31 19:41:0.521 BITWIG_PLUGIN_HOST info] PluginHost: Loading initial plugin state: ~/.BitwigStudio/plugin-states/[id].clap-preset
+[2026-12-31 19:41:0.527 BITWIG_ENGINE info] Plug-in host process successfully initialized
+[2026-12-31 19:41:0.527 BITWIG_ENGINE info] Creating plugin audio thread proxy 0
+[2026-12-31 19:41:0.527 BITWIG_PLUGIN_HOST info] PluginHost: Starting new audio thread for processing plugin 0
+[2026-12-31 19:41:0.529 BITWIG_PLUGIN_HOST info] About to create a CLAP plugin instance for com.ruminationlab.rack (~/.clap/Rack.clap)
+[2026-12-31 19:41:0.531 BITWIG_PLUGIN_HOST info] PluginHost: Loading initial plugin state: ~/.BitwigStudio/plugin-states/[id].clap-preset
+[2026-12-31 19:41:3.567 BITWIG_PLUGIN_HOST Rumination Lab Rack info] Closing plug-in undo history file
+[2026-12-31 19:41:12.287 BITWIG_PLUGIN_HOST Rumination Lab Rack info] Closing plug-in undo history file
+[2026-12-31 19:41:43.447 BITWIG_PLUGIN_HOST Rumination Lab Rack info] Closing plug-in undo history file
+[2026-12-31 19:42:4.807 BITWIG_PLUGIN_HOST Rumination Lab Rack info] Closing plug-in undo history file
+[2026-12-31 19:42:16.407 BITWIG_PLUGIN_HOST Rumination Lab Rack info] Closing plug-in undo history file
+[2026-12-31 19:42:26.047 BITWIG_PLUGIN_HOST Rumination Lab Rack info] Closing plug-in undo history file
+[2026-12-31 19:42:29.087 BITWIG_PLUGIN_HOST Rumination Lab Rack info] Closing plug-in undo history file
+
+---- BITWIG_ENGINE_CRASH.txt: given in full in section 2.

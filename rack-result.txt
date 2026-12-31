@@ -1,89 +1,116 @@
-RACK: results for 59d2ca4 (branch rack-every-part), 31 December 2026
+RACK: results for 5b1328c (branch rack-every-part), 31 December 2026
 
-OVERALL: FAILED at step 2. CMake configure stops, so nothing was built, tested or installed.
-The M920 and this Mac still have the Rack of e2d2a89.
+  Step 1, fetch, check out 5b1328c, submodules:            PASS
+  Step 2, Mac: Tests, Release:                             PASS  All tests passed (21966187 assertions in 364 test cases)
+          node tools/rack/check.mjs:                       PASS  "THE SAME as the page" (whole output below)
+          scripts/build-local.sh:                          PASS  AU and VST3 installed; auval: AU VALIDATION SUCCEEDED
+          compile warnings:                                none (Tests, AU, VST3)
+  Step 3, only if step 2 failed:                           not needed
+  Step 4, workstation and scripts/to-synth.sh:             PASS  Rack.clap 5b1328c on the M920, 19:38; no warnings
+          sha256 4f99fa430c63631301a10968efc4de5b2fa7d223925f265b186c70965f254de3 on both
+  Step 5, sound load on the M920:                          NOT RUN (told not to, after the crash). rack-load was built and
+          copied to /tmp/rack-load on the M920, and is still there.
+  Step 6, panel load on the workstation:                   PASS  (below). Standalone built with no warnings.
+          Screenshot:                                      FAILED, none. gnome-screenshot could not capture over ssh and
+          hung; it was stopped.
+  Step 7, make main the default branch:                    NOT DONE (the work turned to the crash). main is still e2d2a89.
 
-  Step 1, fetch, check out 59d2ca4, submodules: PASS
-  Step 2, build and tests, check.mjs, build-local.sh: FAIL at configure.
-          Tests not run, check.mjs not run, build-local.sh not run, no auval.
-          Compiler warnings: none to report, nothing was compiled.
-  Steps 3 to 6: not run (step 2 failed). No load readings and no screenshot.
-  Step 7, default branch: not run (step 2 failed). It is still plugin-start-patch.
+  The crash on the M920 at 19:40 is in rack-crash.txt.
 
-WHY, from reading the code (nothing was changed)
-  source/capsules/rack/ui/index.html (written by tools/rack/parts.mjs) lists nameplate_blank in its
-  "<!-- pictures: ... -->" line. The file is there: source/library/rumination-lab/page/parts/nameplate_blank.png.
-  But plugin_page_pictures in source/ui/PageFiles.cmake only counts a name as found when a file is called
-  <name>_strip.png, so nameplate_blank is always reported missing. I expect Linux to stop in the same way;
-  it was not tried.
-
-FULL OUTPUT of: cmake -S . -B Builds/local -G Ninja -DCMAKE_BUILD_TYPE=Release   (exit 1; home folder written as ~)
+STEP 6, scripts/weight.sh, whole output
 ----------------------------------------------------------------------
--- Version: 0.1.0
--- CMake version: 4.5.1
--- CMAKE_BUILD_TYPE: Release
--- Compiler: AppleClang 21.0.0.21000401
--- System: Darwin arm64
--- Generator: Ninja
--- CPM: Adding package Catch2@3.8.1 (v3.8.1)
--- Configuring juceaide
--- Building juceaide
--- Exporting juceaide
--- Testing juceaide
--- Finished setting up juceaide
--- Building CLAP with CLAP_CXX_STANDARD=17
--- CLAP version: 1.2.7
--- Creating CLAP Pamplejuce_CLAP from Pamplejuce
--- Setting Misbehaviour handler level to 'Ignore'
--- Setting Checking handler level to 'Minimal'
--- Setting event resolution to 0 samples (no sample-accurate automation)
--- Setting "Always split block" to OFF
--- Setting "Use JUCE parameter ranges" to OFF
--- Copy After Build
-CMake Error at source/ui/PageFiles.cmake:85 (message):
-  ~/src/rack/source/capsules/rack/ui/index.html: no picture
-  called nameplate_blank in its libraries (the <!-- pictures: --> line)
-Call Stack (most recent call first):
-  CMakeLists.txt:154 (plugin_page_files)
-
-
--- Configuring incomplete, errors occurred!
+Rack: panel 34% of a core (limit 60), sound 7% (limit 30)
+  most of it: WebKitWebProces / WebKitWebProces 33%, Rack / Rack 6%
+  the cores were going at 71% of full speed
+light enough
 ----------------------------------------------------------------------
 
-FULL OUTPUT of: cmake --build Builds/local --config Release --target Tests   (exit 1, the same error again)
+STEP 2, node tools/rack/check.mjs, whole output
 ----------------------------------------------------------------------
-[0/2] Re-checking globbed directories...
-[1/2] Re-running CMake...
--- Version: 0.1.0
--- CMake version: 4.5.1
--- CMAKE_BUILD_TYPE: Release
--- Compiler: AppleClang 21.0.0.21000401
--- System: Darwin arm64
--- Generator: Ninja
--- CPM: Adding package Catch2@3.8.1 (v3.8.1)
--- Configuring juceaide
--- Building juceaide
--- Exporting juceaide
--- Testing juceaide
--- Finished setting up juceaide
--- Building CLAP with CLAP_CXX_STANDARD=17
--- CLAP version: 1.2.7
--- Creating CLAP Pamplejuce_CLAP from Pamplejuce
--- Setting Misbehaviour handler level to 'Ignore'
--- Setting Checking handler level to 'Minimal'
--- Setting event resolution to 0 samples (no sample-accurate automation)
--- Setting "Always split block" to OFF
--- Setting "Use JUCE parameter ranges" to OFF
--- Copy After Build
-CMake Error at source/ui/PageFiles.cmake:85 (message):
-  ~/src/rack/source/capsules/rack/ui/index.html: no picture
-  called nameplate_blank in its libraries (the <!-- pictures: --> line)
-Call Stack (most recent call first):
-  CMakeLists.txt:154 (plugin_page_files)
-
-
--- Configuring incomplete, errors occurred!
-FAILED: [code=1] build.ninja ~/src/rack/Builds/local/cmake_install.cmake ~/src/rack/Builds/local/_deps/catch2-build/cmake_install.cmake ~/src/rack/Builds/local/_deps/catch2-build/src/cmake_install.cmake ~/src/rack/Builds/local/JUCE/cmake_install.cmake ~/src/rack/Builds/local/JUCE/modules/cmake_install.cmake ~/src/rack/Builds/local/JUCE/extras/Build/cmake_install.cmake ~/src/rack/Builds/local/JUCE/extras/Build/juceaide/cmake_install.cmake ~/src/rack/Builds/local/modules/clap-juce-extensions/cmake_install.cmake ~/src/rack/Builds/local/modules/clap-juce-extensions/clapjuceext_clap/cmake_install.cmake ~/src/rack/Builds/local/modules/clap-juce-extensions/clapjuceext_claphelpers/cmake_install.cmake ~/src/rack/Builds/local/modules/melatonin_inspector/cmake_install.cmake ~/src/rack/Builds/local/CTestTestfile.cmake ~/src/rack/Builds/local/_deps/catch2-build/CTestTestfile.cmake ~/src/rack/Builds/local/_deps/catch2-build/src/CTestTestfile.cmake ~/src/rack/Builds/local/JUCE/CTestTestfile.cmake ~/src/rack/Builds/local/JUCE/modules/CTestTestfile.cmake ~/src/rack/Builds/local/JUCE/extras/Build/CTestTestfile.cmake ~/src/rack/Builds/local/JUCE/extras/Build/juceaide/CTestTestfile.cmake ~/src/rack/Builds/local/modules/clap-juce-extensions/CTestTestfile.cmake ~/src/rack/Builds/local/modules/clap-juce-extensions/clapjuceext_clap/CTestTestfile.cmake ~/src/rack/Builds/local/modules/clap-juce-extensions/clapjuceext_claphelpers/CTestTestfile.cmake ~/src/rack/Builds/local/modules/melatonin_inspector/CTestTestfile.cmake 
-/opt/homebrew/bin/cmake --regenerate-during-build -S~/src/rack -B~/src/rack/Builds/local
-ninja: error: rebuilding 'build.ninja': subcommand failed
+pass  opens on his start patch
+pass  ui/index.html is what the page says
+pass  PartTable.h is what the page says
+pass  his start patch, as it opens: -73 dB apart at the worst, 0.00 dB in loudness, peak 0.19
+pass  every effect up: -82 dB apart at the worst, 0.00 dB in loudness, peak 0.74
+pass  in a chain: Wash, Whalesong, Echo: -84 dB apart at the worst, 0.00 dB in loudness, peak 0.93
+pass  sent back round the matrix: -41 dB apart at the worst (it sings), 0.00 dB in loudness, peak 0.96
+pass  envelope on Whalesong's cutoff, set off by each note: -78 dB apart at the worst, 0.00 dB in loudness, peak 0.62
+pass  movement through the matrix: -78 dB apart at the worst, 0.00 dB in loudness, peak 0.12
+pass  echo in time: -83 dB apart at the worst, 0.00 dB in loudness, peak 0.82
+pass  wash held, shimmer, wild: -52 dB apart at the worst (it sings), 0.00 dB in loudness, peak 0.89
+pass  wash held, shimmer, wild, on Calm: -82 dB apart at the worst, 0.00 dB in loudness, peak 0.78
+pass  busy riffs, rests, another scale: -82 dB apart at the worst, 0.00 dB in loudness, peak 0.65
+pass  voice: Waves: -72 dB apart at the worst, 0.00 dB in loudness, peak 0.67
+pass  voice: Filter: -74 dB apart at the worst, 0.00 dB in loudness, peak 0.26
+pass  voice: Folder: -67 dB apart at the worst, 0.00 dB in loudness, peak 0.75
+pass  voice: FM: -63 dB apart at the worst, 0.00 dB in loudness, peak 0.80
+pass  voice: Pluck: -82 dB apart at the worst, 0.00 dB in loudness, peak 0.74
+pass  voice: Table: -65 dB apart at the worst, 0.00 dB in loudness, peak 0.45
+pass  voice: Organ: -64 dB apart at the worst, 0.00 dB in loudness, peak 0.67
+pass  voice: Chords: -71 dB apart at the worst, 0.00 dB in loudness, peak 0.92
+pass  complex, Push, played by Melody: -16 dB apart at the worst (it runs free), 0.04 dB in loudness, peak 0.93
+pass  complex, Push, a drone, moved: -82 dB apart at the worst (it runs free), 0.00 dB in loudness, peak 0.30
+pass  complex, Stack, played by Melody: -62 dB apart at the worst (it runs free), 0.00 dB in loudness, peak 0.92
+pass  complex, Stack, a drone, moved: -53 dB apart at the worst (it runs free), 0.00 dB in loudness, peak 0.22
+pass  complex, Burst, played by Melody: -31 dB apart at the worst (it runs free), 0.02 dB in loudness, peak 0.89
+pass  complex, Burst, a drone, moved: -103 dB apart at the worst (it runs free), 0.00 dB in loudness, peak 0.18
+pass  tones, played by Melody: -103 dB apart at the worst, 0.00 dB in loudness, peak 0.93
+pass  tones, a drone, moved: -53 dB apart at the worst (it runs free), 0.01 dB in loudness, peak 0.23
+pass  what comes in, through every effect: -132 dB apart at the worst, 0.00 dB in loudness, peak 0.66
+pass  wash, Limit, in box 2: -82 dB apart at the worst, 0.00 dB in loudness, peak 0.73
+pass  wash, Distort, in box 3: -81 dB apart at the worst, 0.00 dB in loudness, peak 0.52
+pass  wash, Shimmer, in box 4: -83 dB apart at the worst, 0.00 dB in loudness, peak 0.82
+pass  spring, in box 2: -81 dB apart at the worst, 0.00 dB in loudness, peak 0.87
+pass  whalesong, Calm, in box 2: -80 dB apart at the worst, 0.00 dB in loudness, peak 0.65
+pass  whalesong, Wild, in box 3: -79 dB apart at the worst, 0.00 dB in loudness, peak 0.43
+pass  grains, Live, in box 2: -78 dB apart at the worst, 0.00 dB in loudness, peak 0.62
+pass  grains, Frozen, in box 3: -81 dB apart at the worst, 0.00 dB in loudness, peak 0.40
+pass  echo, Free, in box 2: -81 dB apart at the worst, 0.00 dB in loudness, peak 0.65
+pass  echo, In time, in box 3: -81 dB apart at the worst, 0.00 dB in loudness, peak 0.45
+pass  heat, Tape, in box 2: -66 dB apart at the worst, 0.00 dB in loudness, peak 0.79
+pass  heat, Valve, in box 3: -64 dB apart at the worst, 0.00 dB in loudness, peak 0.52
+pass  heat, Crunch, in box 4: -58 dB apart at the worst, 0.00 dB in loudness, peak 0.69
+pass  heat, Fuzz, in box 2: -62 dB apart at the worst, 0.00 dB in loudness, peak 0.70
+pass  empty, in box 2: -80 dB apart at the worst, 0.00 dB in loudness, peak 0.62
+pass  lfo, Sine, moving a filter, an echo and a send: -79 dB apart at the worst, 0.00 dB in loudness, peak 0.88
+pass  lfo, Triangle, moving a filter, an echo and a send: -79 dB apart at the worst, 0.00 dB in loudness, peak 0.93
+pass  lfo, Square, moving a filter, an echo and a send: -77 dB apart at the worst, 0.00 dB in loudness, peak 0.96
+pass  lfo, Random, moving a filter, an echo and a send: -78 dB apart at the worst, 0.00 dB in loudness, peak 0.67
+pass  envelope, Cycle, moving a filter, an echo and a send: -79 dB apart at the worst, 0.00 dB in loudness, peak 0.72
+pass  envelope, Input, moving a filter, an echo and a send: -77 dB apart at the worst, 0.00 dB in loudness, peak 0.67
+pass  envelope, Other, moving a filter, an echo and a send: -79 dB apart at the worst, 0.00 dB in loudness, peak 0.53
+pass  drift, moving a filter, an echo and a send: 2 dB apart at the worst (it runs free), 4.96 dB in loudness, peak 0.96
+pass  follower, Input, moving a filter, an echo and a send: -77 dB apart at the worst, 0.00 dB in loudness, peak 0.88
+pass  follower, Source, moving a filter, an echo and a send: -78 dB apart at the worst, 0.00 dB in loudness, peak 0.58
+pass  follower, Output, moving a filter, an echo and a send: -76 dB apart at the worst, 0.00 dB in loudness, peak 0.59
+pass  melody, Rolling, moving a filter, an echo and a send: -78 dB apart at the worst, 0.00 dB in loudness, peak 0.61
+pass  melody, Riffs, moving a filter, an echo and a send: -78 dB apart at the worst, 0.00 dB in loudness, peak 0.63
+pass  LFO in time, on both sides: -80 dB apart at the worst, 0.00 dB in loudness, peak 0.69
+pass  two of the same in a row: -81 dB apart at the worst, 0.00 dB in loudness, peak 0.34
+pass  every box swapped as it plays: -59 dB apart at the worst (it runs free), 0.00 dB in loudness, peak 0.83
+pass  everything turned at random, 1: -65 dB apart at the worst, 0.00 dB in loudness, peak 0.56
+pass  everything turned at random, 2: -56 dB apart at the worst, 0.01 dB in loudness, peak 0.61
+pass  everything turned at random, 3: -78 dB apart at the worst, 0.00 dB in loudness, peak 0.52
+pass  everything turned at random, 4: -15 dB apart at the worst (it sings), 0.00 dB in loudness, peak 0.77
+pass  everything turned at random, 4, on Calm: -69 dB apart at the worst, 0.00 dB in loudness, peak 0.77
+pass  everything turned at random, 5: -56 dB apart at the worst (it sings), 0.00 dB in loudness, peak 0.65
+pass  everything turned at random, 5, on Calm: -56 dB apart at the worst, 0.00 dB in loudness, peak 0.65
+pass  everything turned at random, 6: -79 dB apart at the worst, 0.00 dB in loudness, peak 0.41
+pass  any parts, swapped at random, 1: -65 dB apart at the worst (it runs free), 0.00 dB in loudness, peak 0.65
+pass  any parts, swapped at random, 2: -82 dB apart at the worst (it runs free), 0.00 dB in loudness, peak 0.74
+pass  any parts, swapped at random, 3: -50 dB apart at the worst, 0.00 dB in loudness, peak 0.58
+pass  any parts, swapped at random, 4: -52 dB apart at the worst (it sings), 0.00 dB in loudness, peak 0.51
+pass  any parts, swapped at random, 4, on Calm: -56 dB apart at the worst (it runs free), 0.00 dB in loudness, peak 0.52
+pass  any parts, swapped at random, 5: -43 dB apart at the worst (it runs free), 0.00 dB in loudness, peak 0.67
+pass  any parts, swapped at random, 6: -35 dB apart at the worst (it sings), 0.01 dB in loudness, peak 0.84
+pass  any parts, swapped at random, 6, on Calm: -68 dB apart at the worst, 0.00 dB in loudness, peak 0.84
+pass  any parts, swapped at random, 7: -56 dB apart at the worst (it runs free), 0.00 dB in loudness, peak 0.53
+pass  any parts, swapped at random, 8: -82 dB apart at the worst (it runs free), 0.00 dB in loudness, peak 0.38
+pass  Whalesong howling into itself: -60 dB apart at the worst (it sings), 0.00 dB in loudness, peak 0.83
+pass  blocks of 64: -187 dB from blocks of 128
+pass  blocks of 100: -187 dB from blocks of 128
+pass  blocks of 256: -187 dB from blocks of 128
+pass  blocks of 441: -187 dB from blocks of 128
+pass  blocks of 1024: -187 dB from blocks of 128
+THE SAME as the page
 ----------------------------------------------------------------------
