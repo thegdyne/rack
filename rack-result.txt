@@ -1,71 +1,89 @@
-RACK: results, 31 December 2026 (updated)
+RACK: results for 59d2ca4 (branch rack-every-part), 31 December 2026
 
-OVERALL: all passed at e2d2a89. Rack is installed on this Mac (AU, VST3) and on the M920 (Rack.clap).
+OVERALL: FAILED at step 2. CMake configure stops, so nothing was built, tested or installed.
+The M920 and this Mac still have the Rack of e2d2a89.
 
-JOB 1: the shared library (thegdyne/open-starter): passed
-  origin/starter-next was 75646f6.
-  Tests, Release: All tests passed (19421438 assertions in 359 test cases).
-  Plain push of 75646f6 to main: done (e6b7d32..75646f6).
+  Step 1, fetch, check out 59d2ca4, submodules: PASS
+  Step 2, build and tests, check.mjs, build-local.sh: FAIL at configure.
+          Tests not run, check.mjs not run, build-local.sh not run, no auval.
+          Compiler warnings: none to report, nothing was compiled.
+  Steps 3 to 6: not run (step 2 failed). No load readings and no screenshot.
+  Step 7, default branch: not run (step 2 failed). It is still plugin-start-patch.
 
-JOB 2: Rack (thegdyne/rack)
-  Commit: e2d2a89808ac4226fd35735be6ca1e2ba7a60968. It differs from e5304ce in tools/rack/check.mjs only
-  (git diff --stat: 1 file changed, 13 insertions(+), 7 deletions(-)).
-  open-starter has no plugin-start-patch branch.
+WHY, from reading the code (nothing was changed)
+  source/capsules/rack/ui/index.html (written by tools/rack/parts.mjs) lists nameplate_blank in its
+  "<!-- pictures: ... -->" line. The file is there: source/library/rumination-lab/page/parts/nameplate_blank.png.
+  But plugin_page_pictures in source/ui/PageFiles.cmake only counts a name as found when a file is called
+  <name>_strip.png, so nameplate_blank is always reported missing. I expect Linux to stop in the same way;
+  it was not tried.
 
-  Tests, Release, Builds/local, built at e5304ce and not rebuilt: All tests passed (21965607 assertions in 360 test cases).
-
-  node tools/rack/check.mjs Builds/local/Tests at e2d2a89: PASSED (exit 0). No failures.
-  Whole output:
+FULL OUTPUT of: cmake -S . -B Builds/local -G Ninja -DCMAKE_BUILD_TYPE=Release   (exit 1; home folder written as ~)
 ----------------------------------------------------------------------
-pass  opens on his start patch
-pass  his start patch, as it opens: -73 dB apart at the worst, 0.00 dB in loudness, peak 0.19
-pass  every effect up: -82 dB apart at the worst, 0.00 dB in loudness, peak 0.74
-pass  in a chain: Wash, Whalesong, Echo: -84 dB apart at the worst, 0.00 dB in loudness, peak 0.93
-pass  sent back round the matrix: -41 dB apart at the worst (it sings), 0.00 dB in loudness, peak 0.96
-pass  envelope on Whalesong's cutoff, set off by each note: -78 dB apart at the worst, 0.00 dB in loudness, peak 0.62
-pass  movement through the matrix: -78 dB apart at the worst, 0.00 dB in loudness, peak 0.12
-pass  echo in time: -83 dB apart at the worst, 0.00 dB in loudness, peak 0.82
-pass  wash held, shimmer, wild: -52 dB apart at the worst (it sings), 0.00 dB in loudness, peak 0.89
-pass  wash held, shimmer, wild, on Calm: -82 dB apart at the worst, 0.00 dB in loudness, peak 0.79
-pass  busy riffs, rests, another scale: -82 dB apart at the worst, 0.00 dB in loudness, peak 0.65
-pass  voice: Waves: -72 dB apart at the worst, 0.00 dB in loudness, peak 0.67
-pass  voice: Filter: -74 dB apart at the worst, 0.00 dB in loudness, peak 0.26
-pass  voice: Folder: -67 dB apart at the worst, 0.00 dB in loudness, peak 0.75
-pass  voice: FM: -63 dB apart at the worst, 0.00 dB in loudness, peak 0.80
-pass  voice: Pluck: -82 dB apart at the worst, 0.00 dB in loudness, peak 0.74
-pass  voice: Table: -65 dB apart at the worst, 0.00 dB in loudness, peak 0.45
-pass  voice: Organ: -64 dB apart at the worst, 0.00 dB in loudness, peak 0.67
-pass  voice: Chords: -71 dB apart at the worst, 0.00 dB in loudness, peak 0.92
-pass  everything turned at random, 1: -65 dB apart at the worst, 0.00 dB in loudness, peak 0.56
-pass  everything turned at random, 2: -56 dB apart at the worst, 0.01 dB in loudness, peak 0.61
-pass  everything turned at random, 3: -78 dB apart at the worst, 0.00 dB in loudness, peak 0.52
-pass  everything turned at random, 4: -15 dB apart at the worst (it sings), 0.00 dB in loudness, peak 0.77
-pass  everything turned at random, 4, on Calm: -69 dB apart at the worst, 0.00 dB in loudness, peak 0.77
-pass  everything turned at random, 5: -56 dB apart at the worst (it sings), 0.00 dB in loudness, peak 0.65
-pass  everything turned at random, 5, on Calm: -56 dB apart at the worst, 0.00 dB in loudness, peak 0.65
-pass  everything turned at random, 6: -79 dB apart at the worst, 0.00 dB in loudness, peak 0.41
-pass  Whalesong howling into itself: -60 dB apart at the worst (it sings), 0.00 dB in loudness, peak 0.83
-pass  blocks of 64: -187 dB from blocks of 128
-pass  blocks of 100: -187 dB from blocks of 128
-pass  blocks of 256: -187 dB from blocks of 128
-pass  blocks of 441: -187 dB from blocks of 128
-pass  blocks of 1024: -187 dB from blocks of 128
-THE SAME as the page
+-- Version: 0.1.0
+-- CMake version: 4.5.1
+-- CMAKE_BUILD_TYPE: Release
+-- Compiler: AppleClang 21.0.0.21000401
+-- System: Darwin arm64
+-- Generator: Ninja
+-- CPM: Adding package Catch2@3.8.1 (v3.8.1)
+-- Configuring juceaide
+-- Building juceaide
+-- Exporting juceaide
+-- Testing juceaide
+-- Finished setting up juceaide
+-- Building CLAP with CLAP_CXX_STANDARD=17
+-- CLAP version: 1.2.7
+-- Creating CLAP Pamplejuce_CLAP from Pamplejuce
+-- Setting Misbehaviour handler level to 'Ignore'
+-- Setting Checking handler level to 'Minimal'
+-- Setting event resolution to 0 samples (no sample-accurate automation)
+-- Setting "Always split block" to OFF
+-- Setting "Use JUCE parameter ranges" to OFF
+-- Copy After Build
+CMake Error at source/ui/PageFiles.cmake:85 (message):
+  ~/src/rack/source/capsules/rack/ui/index.html: no picture
+  called nameplate_blank in its libraries (the <!-- pictures: --> line)
+Call Stack (most recent call first):
+  CMakeLists.txt:154 (plugin_page_files)
+
+
+-- Configuring incomplete, errors occurred!
 ----------------------------------------------------------------------
 
-  scripts/build-local.sh: passed. AU and VST3 installed on the Mac.
-  auval (-strict, aumf Rack Rmlb), first try: AU VALIDATION SUCCEEDED.
-  Linux workstation: cloned thegdyne/rack at e2d2a89 into ~/src/rack. scripts/to-synth.sh: passed.
-    INSTALLED: Rack.clap, e2d2a89, in ~/.clap on the box
-    sha256 on the box and on the workstation: 46b9424d07eaa900ffec8f8b8c9006b94cbe30b40cd8118984a84fe588ac3f01
-  Bitwig was not restarted.
-  Compiler warnings from source/capsules/rack: none, in the Mac Tests, AU and VST3 builds and the Linux CLAP build.
-  Step 7 (main): skipped as asked. main was not pushed.
+FULL OUTPUT of: cmake --build Builds/local --config Release --target Tests   (exit 1, the same error again)
+----------------------------------------------------------------------
+[0/2] Re-checking globbed directories...
+[1/2] Re-running CMake...
+-- Version: 0.1.0
+-- CMake version: 4.5.1
+-- CMAKE_BUILD_TYPE: Release
+-- Compiler: AppleClang 21.0.0.21000401
+-- System: Darwin arm64
+-- Generator: Ninja
+-- CPM: Adding package Catch2@3.8.1 (v3.8.1)
+-- Configuring juceaide
+-- Building juceaide
+-- Exporting juceaide
+-- Testing juceaide
+-- Finished setting up juceaide
+-- Building CLAP with CLAP_CXX_STANDARD=17
+-- CLAP version: 1.2.7
+-- Creating CLAP Pamplejuce_CLAP from Pamplejuce
+-- Setting Misbehaviour handler level to 'Ignore'
+-- Setting Checking handler level to 'Minimal'
+-- Setting event resolution to 0 samples (no sample-accurate automation)
+-- Setting "Always split block" to OFF
+-- Setting "Use JUCE parameter ranges" to OFF
+-- Copy After Build
+CMake Error at source/ui/PageFiles.cmake:85 (message):
+  ~/src/rack/source/capsules/rack/ui/index.html: no picture
+  called nameplate_blank in its libraries (the <!-- pictures: --> line)
+Call Stack (most recent call first):
+  CMakeLists.txt:154 (plugin_page_files)
 
-EARLIER IN THIS RUN
-  1. The first bundle held 9ef134f, not e5304ce. The right bundle was then supplied.
-  2. The first push from the Mac was rejected (no `workflow` scope). The browser session pushed the branch.
-  3. At e5304ce check.mjs failed (exit 1), so nothing was installed then. Its one failure:
-       FAIL  everything turned at random, 4: -15 dB apart at the worst, 0.00 dB in loudness, peak 0.77
-     The fix, e2d2a89, came from the browser session. I did not change any test or check.
-     The whole output of that run is in the previous commit of this branch.
+
+-- Configuring incomplete, errors occurred!
+FAILED: [code=1] build.ninja ~/src/rack/Builds/local/cmake_install.cmake ~/src/rack/Builds/local/_deps/catch2-build/cmake_install.cmake ~/src/rack/Builds/local/_deps/catch2-build/src/cmake_install.cmake ~/src/rack/Builds/local/JUCE/cmake_install.cmake ~/src/rack/Builds/local/JUCE/modules/cmake_install.cmake ~/src/rack/Builds/local/JUCE/extras/Build/cmake_install.cmake ~/src/rack/Builds/local/JUCE/extras/Build/juceaide/cmake_install.cmake ~/src/rack/Builds/local/modules/clap-juce-extensions/cmake_install.cmake ~/src/rack/Builds/local/modules/clap-juce-extensions/clapjuceext_clap/cmake_install.cmake ~/src/rack/Builds/local/modules/clap-juce-extensions/clapjuceext_claphelpers/cmake_install.cmake ~/src/rack/Builds/local/modules/melatonin_inspector/cmake_install.cmake ~/src/rack/Builds/local/CTestTestfile.cmake ~/src/rack/Builds/local/_deps/catch2-build/CTestTestfile.cmake ~/src/rack/Builds/local/_deps/catch2-build/src/CTestTestfile.cmake ~/src/rack/Builds/local/JUCE/CTestTestfile.cmake ~/src/rack/Builds/local/JUCE/modules/CTestTestfile.cmake ~/src/rack/Builds/local/JUCE/extras/Build/CTestTestfile.cmake ~/src/rack/Builds/local/JUCE/extras/Build/juceaide/CTestTestfile.cmake ~/src/rack/Builds/local/modules/clap-juce-extensions/CTestTestfile.cmake ~/src/rack/Builds/local/modules/clap-juce-extensions/clapjuceext_clap/CTestTestfile.cmake ~/src/rack/Builds/local/modules/clap-juce-extensions/clapjuceext_claphelpers/CTestTestfile.cmake ~/src/rack/Builds/local/modules/melatonin_inspector/CTestTestfile.cmake 
+/opt/homebrew/bin/cmake --regenerate-during-build -S~/src/rack -B~/src/rack/Builds/local
+ninja: error: rebuilding 'build.ninja': subcommand failed
+----------------------------------------------------------------------
