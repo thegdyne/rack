@@ -32,7 +32,7 @@
   .rk-head { display: flex; align-items: center; gap: 14px; height: 36px; margin: 0 6px; }
   .rk-slot { opacity: 0.72; font-size: 20px; min-width: 80px; }
   .pane h2.rk-name { font-size: 32px; line-height: 36px; margin: 0; text-align: left; letter-spacing: 0.02em; }
-  .rk-jacks { display: flex; gap: 14px; margin-left: auto; }
+  .rk-jacks { display: flex; gap: 14px; } .rk-resets { margin-left: auto; }
   .rk-jack { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 6px; margin: 0 !important; }
   .rk-jack i { width: 22px; height: 22px; border-radius: 50%; background: #2a1c10; box-shadow: 0 0 0 2px #17140f; flex: none; }
   .rk-jack i::after { content: ""; display: block; width: 100%; height: 100%; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff2cf, #ffab3d 45%, #e8761c); opacity: var(--rk-lit, 0); }
@@ -43,6 +43,7 @@
   .rk-key:focus-visible, .v-name:focus-visible { outline: 3px solid #ffb53a; outline-offset: 2px; }
   .rk-key.rk-on { background: linear-gradient(#ffd08a, #ffab3d); color: #2a1605; }
   .rk-body { display: flex; align-items: center; flex: 1; }
+  .rk-resets { display: flex; gap: 6px; } .rk-resets .rk-key { height: 32px; padding: 0 10px; }
   .rk-pots { display: flex; flex: 1; justify-content: flex-start; gap: 2px; min-height: 176px; align-items: center; }
   .rk-hands { display: flex; flex-direction: column; gap: 5px; width: 122px; flex: none; }
   .rk-hands .rk-key { width: 100%; padding: 0 4px; height: 32px; }
@@ -68,6 +69,7 @@
   .v-grid .v-in .v-name { width: 104px; font-size: 19px; }
   .rk-under { display: flex; align-items: center; justify-content: space-between; margin: 0 6px; }
   .rk-under > span i { display: inline-block; width: 26px; height: 7px; border-radius: 4px; margin-right: 8px; vertical-align: 2px; box-shadow: 0 0 0 2px #17140f; }
+  #resets { display: flex; align-items: center; gap: 10px; }
   .rk-under .resets .pill-btn { font-size: 20px !important; height: 34px !important; padding: 0 14px; }
   .rk-row { display: grid; grid-template-columns: 1fr 286px; gap: 14px; flex: 1; }
   .rk-racks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -376,7 +378,7 @@ function placeOf(one) {
 }
 // The matrix, with the black pointer knob.
 const plain = Vintage.matrix; Vintage.matrix = (sends, options) => plain(sends, { ...options, kind: "pointer" });
-const grid = Vintage.patchGrid(c, at("grid"), { ...spec, also: sends.flatMap(one => [one + "_amt", one + "_by"]), surface, angleOf: col => { const one = `col${col + 1}_source`, at = angleAt(one); return at || (at === 0 && USERS.some(other => other !== one && moverOf(other) === moverOf(one))) ? at : null; }, cell: 112, size: 74, neon: 104, display: at("flow"), say, pick: e => e.target.closest?.("[data-source]")?.dataset.source ?? null,
+const grid = Vintage.patchGrid(c, at("grid"), { ...spec, surface, angleOf: col => { const one = `col${col + 1}_source`, at = angleAt(one); return at || (at === 0 && USERS.some(other => other !== one && moverOf(other) === moverOf(one))) ? at : null; }, cell: 112, size: 74, neon: 104, display: at("flow"), say, pick: e => e.target.closest?.("[data-source]")?.dataset.source ?? null,
   direct: one => small.moves(one), changed: () => { if (grid.asking()) small.stop(); draw(); } });
 Vintage.matrix = plain;
 // What a crossing joins now: "Voice into Wash".
@@ -448,7 +450,12 @@ const boxes = ALL.map(slot => {
   const kind = SLOTS[slot], el = make("section", "pane " + { source: "cream", effect: "brown", mover: "dark" }[kind]), head = make("div", "rk-head"), title = make("h2", "rk-name"), jacks = make("div", "rk-jacks"), pick = make("div", "rk-pick"), body = make("div", "rk-body"), pots = make("div", "rk-pots"), hands = make("div", "rk-hands");
   const jack = (word, help) => { const j = make("div", "rk-jack"); j.append(make("i"), make("span", "", word)); j.title = help; jacks.append(j); return j; };
   const into = kind === "effect" ? jack("In", "Lit by the sound going in") : null, out = jack("Out", "Lit by what comes out");
-  head.append(make("span", "rk-slot", nameOfSlot(slot)), title, jacks);
+  // The four dials back to where this part starts them; and its four small knobs off.
+  const resets = make("div", "rk-resets"), four = FOUR.map(k => id(slot, "d" + (k + 1)));
+  const resetKnobs = key("Reset", () => { FOUR.forEach(k => { const d = nowDial(k); if (d) c[four[k]].setNormalisedValue(d.def); }); say(`${called(slot)}'s knobs are back where they start`); }, "Puts this box's four knobs back where they start. What moves them stays");
+  const resetMods = key("Reset Mod", () => letGoOfAll(four, `Nothing moves ${called(slot)}'s knobs now`), "Turns off this box's four small knobs. The knobs stay as they are");
+  resets.append(resetKnobs, resetMods);
+  head.append(make("span", "rk-slot", nameOfSlot(slot)), title, resets, jacks);
   const picks = PARTS[kind].map((p, n) => { const b = key(p.name, () => swap(slot, n), p.says); pick.append(b); return b; });
   el.dataset.source = "from_" + slot;
   const dials = FOUR.map(k => { const one = id(slot, "d" + (k + 1)), made = pot(one, true); pots.append(made.el); grid.target(one, made.el, made.to); c[one].valueChangedEvent.addListener(() => words(k)); return made; });
@@ -487,7 +494,7 @@ const boxes = ALL.map(slot => {
   if (kind === "mover") small.out(out, "from_" + slot);
   return { el, into, out, value: k => dials[k].value, words, lit, press, show() {
     const part = now(slot);
-    title.textContent = part.name;
+    title.textContent = part.name; resets.style.display = part.dials.length ? "" : "none";
     picks.forEach((b, n) => b.classList.toggle("rk-on", PARTS[kind][n] === part));
     dials.forEach((made, k) => { const d = part.dials[k]; made.el.classList.toggle("rk-spare", !d); if (d) face(k); });
     way = wayNow();
@@ -501,6 +508,10 @@ const boxes = ALL.map(slot => {
 });
 const lengths = () => boxes.forEach(b => FOUR.forEach(b.words)); c.tempo.valueChangedEvent.addListener(lengths);
 const refresh = () => { boxes.forEach(b => b.show()); grid.refresh(); small.light(); draw(); };
+
+// Small knobs off, all at once, and one word about it.
+function letGoOfAll(list, words) { small.stop(); for (const one of list) { c[one + "_amt"].setScaledValue(0); c[one + "_by"].setScaledValue(0); } say(words); }
+at("resets").append(key("Reset Mod", () => letGoOfAll(sends, "Nothing moves the matrix's knobs now"), "Turns off the matrix's sixteen small knobs. Its knobs, and what it is patched to, stay as they are"));
 
 // Another part in a slot. Each part keeps its own settings for when it comes back, and nothing is left moving a dial that is now something else.
 const kept = {}, ofSlot = slot => [...FOUR.flatMap(k => ["", "_amt", "_by"].map(end => id(slot, "d" + (k + 1)) + end)), id(slot, "sw"), ...(slot > 3 ? [id(slot, "sync")] : [])];
