@@ -123,7 +123,6 @@
     {"id": "s6_seed", "name": "Box 6 riff", "kind": "continuous", "cc": null, "source": "assigned"},
     {"id": "s3_hit", "name": "Box 3 button", "kind": "toggle", "cc": null, "source": "assigned", "reaction": "momentary"},
     {"id": "s4_hit", "name": "Box 4 button", "kind": "toggle", "cc": null, "source": "assigned", "reaction": "momentary"},
-    {"id": "playing", "name": "Play", "kind": "toggle", "cc": null, "source": "assigned"},
     {"id": "col1_row1_amt", "name": "Column 1 to row 1 moved", "kind": "continuous", "cc": null, "source": "assigned"},
     {"id": "col2_row1_amt", "name": "Column 2 to row 1 moved", "kind": "continuous", "cc": null, "source": "assigned"},
     {"id": "col3_row1_amt", "name": "Column 3 to row 1 moved", "kind": "continuous", "cc": null, "source": "assigned"},

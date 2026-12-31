@@ -88,7 +88,7 @@ const all = { col1_row1: 0.4, col2_row1: 0.6, col3_row1: 0.6, col4_row1: 0.6 }, 
 
 // What the plugin opens with is what the page opens with.
 const told = execFileSync(tests, ["[.rack-defaults]"], { encoding: "utf8", env: { ...process.env, RACK_OUT: join(folder, "defaults.txt") } }) && readFileSync(join(folder, "defaults.txt"), "utf8");
-const odd = told.trim().split("\n").map(l => l.split(" ")).filter(([id, v]) => id !== "playing" && (!(id in base) || Math.abs(base[id] - Number(v)) > 1e-6));   // playing is the plugin's own: the page has no DAW to follow
+const odd = told.trim().split("\n").map(l => l.split(" ")).filter(([id, v]) => !(id in base) || Math.abs(base[id] - Number(v)) > 1e-6);
 for (const id of Object.keys(base)) if (!/^(power|tempo|s[1-4]_sync)$/.test(id) && !told.includes(`${id} `)) odd.push([id]);
 say(odd.length === 0, `opens on his start patch${odd.length ? `, but for ${odd.slice(0, 5).map(x => x[0]).join(", ")}` : ""}`);
 

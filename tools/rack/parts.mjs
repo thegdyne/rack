@@ -15,7 +15,7 @@ function windowOf(page) {
   swap(/<meta name="claude:search"[^\n]*\n/.exec(page)[0], '<script type="module" src="./plugin/plugin.js"></script>\n');
   swap(`${lab}sketch/sketch.css`, "./walnut.css");
   cut(`<script src="${lab}sketch/sound.js">`, "<style>", "");
-  swap("body { padding-top: 40px; box-sizing: border-box; }", "html, body { margin: 0; overflow: hidden; user-select: none; } .rk-racks .rk-rack { height: 76px; }\n  .rk-clock { width: 124px; text-align: center; font-weight: 500; opacity: 0.9; } .rk-clock b { display: block; font-size: 46px; line-height: 60px; font-weight: 600; font-variant-numeric: tabular-nums; }");
+  swap("body { padding-top: 40px; box-sizing: border-box; }", "html, body { margin: 0; overflow: hidden; user-select: none; }\n  .rk-clock { width: 124px; text-align: center; font-weight: 500; opacity: 0.9; } .rk-clock b { display: block; font-size: 46px; line-height: 60px; font-weight: 600; font-variant-numeric: tabular-nums; }");
   swap("<style>", '<link rel="stylesheet" href="./light.css">\n<style>');
   // The knob and the matrix's bars at half the library's size, which is still sharper than they are seen: a quarter of the picture to send, open and draw from.
   swap("<script src=\"../../../library/rumination-lab/vintage/vintage.js\"></script>", `<script>for (const one of ["vintage_knob_pointer", "vintage_neon_bar"]) RUMINATION_STRIPS[one].file = new URL("./parts/" + one + "_128.png", document.baseURI).href;</script>
@@ -30,7 +30,7 @@ function windowOf(page) {
   swap('kind: "toggle", cc: 99,', 'kind: "toggle",');
   swap("</script>\n\n<!-- ===== WIRING ===== -->", 'c.power.setNormalisedValue(1);\n</script>\n\n<!-- ===== WIRING ===== -->');
   swap("drums = Lab.midiClock();", "drums = null;");
-  swap('at("topLeft").append(soundKey, ...modeKeys, newKey);', 'at("topLeft").append(...modeKeys, newKey);');
+  swap('at("topLeft").append(soundKey, newKey, initKey);', 'at("topLeft").append(newKey, initKey);');
   swap("let drumsBpm = 0;", "let songPlays = false, drumsBpm = 0;");
   cut("const pace = () => {", "c.tempo.valueChangedEvent.addListener(() => { pace();", `const pace = () => {
   Lab.write(clockBox.firstChild, drumsBpm ? String(Number(drumsBpm.toFixed(1))) : "-");

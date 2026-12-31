@@ -24,7 +24,7 @@
 <script src="../../../library/rumination-lab/vintage/small-knobs.js"></script>
 <link rel="stylesheet" href="./light.css">
 <style>
-  html, body { margin: 0; overflow: hidden; user-select: none; } .rk-racks .rk-rack { height: 76px; }
+  html, body { margin: 0; overflow: hidden; user-select: none; }
   .rk-clock { width: 124px; text-align: center; font-weight: 500; opacity: 0.9; } .rk-clock b { display: block; font-size: 46px; line-height: 60px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .panel { padding: 14px 44px 20px; gap: 14px; font: 600 20px/22px "Barlow Semi Condensed", sans-serif; }
   .panel-header { height: 62px; }
@@ -39,10 +39,8 @@
   .rk-jack { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 6px; margin: 0 !important; }
   .rk-jack i { width: 22px; height: 22px; border-radius: 50%; background: #2a1c10; box-shadow: 0 0 0 2px #17140f; flex: none; }
   .rk-jack i::after { content: ""; display: block; width: 100%; height: 100%; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff2cf, #ffab3d 45%, #e8761c); opacity: var(--rk-lit, 0); }
-  /* What is in the slot: the list while building, one line about it while playing. The row is always there and always as high. */
+  /* What can go in the slot. Always there, and always as high. */
   .rk-pick { display: flex; align-items: center; gap: 6px; height: 36px; margin: 0 6px; }
-  .rk-pick p { display: none; margin: 0; font-weight: 500; font-size: 21px; }
-  .rk-playing .rk-pick p { display: block; } .rk-playing .rk-pick:not(.rk-more) button { display: none; }
   .rk-key { font: inherit; height: 36px; padding: 0 12px; border-radius: 6px; border: 1px solid #0d0b08; background: linear-gradient(#3b352b, #231f19); color: #f2e6cc; cursor: pointer; white-space: nowrap; box-shadow: inset 0 1px 0 rgba(255,235,200,0.18), 0 1px 2px rgba(0,0,0,0.5); }
   .rk-key:hover { background: linear-gradient(#4a4337, #2e2921); }
   .rk-key:focus-visible, .v-name:focus-visible { outline: 3px solid #ffb53a; outline-offset: 2px; }
@@ -77,9 +75,11 @@
   .rk-rack b { line-height: 28px; }
   .rk-rack { position: relative; overflow: hidden; height: 76px; text-align: left; line-height: 21px; font-size: 19px; display: flex; align-items: center; gap: 10px; }
   .rk-rack b { font-size: 24px; } .rk-rack span { white-space: normal; font-weight: 500; }
-  .rk-init { position: relative; overflow: hidden; }
-  .rk-rack::after, .rk-init::after { content: ""; position: absolute; inset: 0; background: rgba(255,181,58,0.6); transform: scaleX(0); transform-origin: left; }
-  .rk-rack.rk-saving::after, .rk-init.rk-saving::after { transform: scaleX(1); transition: transform 0.8s linear; }
+  /* Save, and then where: the four racks are lit until one is pressed. A Save button is as wide when it says Saved. */
+  .rk-top .rk-init { min-width: 142px; } .rk-under .rk-save { min-width: 84px; }
+  .rk-where .rk-rack { box-shadow: 0 0 0 4px #ffb53a, 0 0 14px 5px rgba(255,150,40,0.8); }
+  .rk-rack::after { content: ""; position: absolute; inset: 0; background: rgba(255,181,58,0.6); transform: scaleX(0); transform-origin: left; }
+  .rk-rack.rk-saving::after { transform: scaleX(1); transition: transform 0.8s linear; }
   .pane.cream { background-position: 35% 20%; }
   .rk-out .rk-jack i { width: 22px; height: 22px; margin: 0; box-shadow: 0 0 0 2px #17140f; border-radius: 50%; }
   .rk-out { align-items: center; justify-content: space-between; }
@@ -91,7 +91,7 @@
   .panel-header .pill-btn { font-size: 20px !important; height: 36px !important; }
   .v-patching .rk-face .v-face:not(.small-knob), .v-patching .rk-jack[data-target] { border-radius: 50%; box-shadow: 0 0 0 4px #ffb53a, 0 0 18px 8px rgba(255,150,40,0.85); }
   .v-patching .rk-jack[data-target] { border-radius: 6px; }
-  @media (prefers-reduced-motion: reduce) { .rk-rack.rk-saving::after, .rk-init.rk-saving::after { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .rk-rack.rk-saving::after { transition: none; } }
 </style>
 </head>
 <body>
@@ -111,7 +111,7 @@
         <div id="grid"></div>
       </section>
       <div class="rk-row">
-        <section class="pane metal"><div class="rk-under"><span>Racks</span><span style="font-weight:500">Click to load, hold to save</span></div><div class="rk-racks" id="racks"></div></section>
+        <section class="pane metal" id="racksPane"><div class="rk-under" id="racksHead"><span>Racks</span><span id="racksSay" style="font-weight:500">Click one to load it</span></div><div class="rk-racks" id="racks"></div></section>
         <section class="pane metal rk-out" id="out"></section>
       </div>
     </div>
@@ -325,7 +325,6 @@ const smallSpec = { movers, moved: [...targets.slice(4).map(t => t.id), ...sends
 // The controllers are in HANDS, further down.
 c = Lab.controls([
   { id: "power", name: "Sound", kind: "toggle", help: "Switches the whole rack on and off" },
-  { id: "playing", name: "Play", kind: "toggle", help: "Playing, the parts are locked in their slots" },
   ...ALL.flatMap(slot => [
     { id: id(slot, "part"), name: nameOfSlot(slot), labels: PARTS[SLOTS[slot]].map(p => p.name), def: startAt(slot) },
     ...FOUR.map(k => ({ id: id(slot, "d" + (k + 1)), name: "Dial " + (k + 1), def: partIn(slot, startAt(slot)).dials[k]?.def ?? 0 })),
@@ -337,7 +336,7 @@ c = Lab.controls([
   { id: "volume", name: "Volume", def: 0.8, unit: "%", help: "How loud it all is" },
   { id: "fine", name: "Fine", kind: "toggle", help: "While it is on, or Shift is held, knobs move in small steps" },
   ...Vintage.patchGrid.controls(spec), ...Vintage.smallKnobs.controls(smallSpec)]);
-const SAVED = Object.keys(c).filter(one => c[one].kind !== "trigger" && !["power", "playing", "fine", "volume", ...home].includes(one));
+const SAVED = Object.keys(c).filter(one => c[one].kind !== "trigger" && !["power", "fine", "volume", ...home].includes(one));
 c.power.setNormalisedValue(1);
 </script>
 
@@ -422,12 +421,11 @@ const beatsPerMinute = () => drumsBpm || Math.round(c.tempo.getScaledValue());
 let busy = false;   // a swap or a load is putting everything in place
 // A slot's box. What is in it fills it in: show() reads everything from the part.
 const boxes = ALL.map(slot => {
-  const kind = SLOTS[slot], el = make("section", "pane " + { source: "cream", effect: "brown", mover: "dark" }[kind]), head = make("div", "rk-head"), title = make("h2", "rk-name"), jacks = make("div", "rk-jacks"), pick = make("div", "rk-pick"), about = make("p"), body = make("div", "rk-body"), pots = make("div", "rk-pots"), hands = make("div", "rk-hands");
+  const kind = SLOTS[slot], el = make("section", "pane " + { source: "cream", effect: "brown", mover: "dark" }[kind]), head = make("div", "rk-head"), title = make("h2", "rk-name"), jacks = make("div", "rk-jacks"), pick = make("div", "rk-pick"), body = make("div", "rk-body"), pots = make("div", "rk-pots"), hands = make("div", "rk-hands");
   const jack = (word, help) => { const j = make("div", "rk-jack"); j.append(make("i"), make("span", "", word)); j.title = help; jacks.append(j); return j; };
   const into = kind === "effect" ? jack("In", "Lit by the sound going in") : null, out = jack("Out", "Lit by what comes out");
   head.append(make("span", "rk-slot", nameOfSlot(slot)), title, jacks);
   const picks = PARTS[kind].map((p, n) => { const b = key(p.name, () => swap(slot, n), p.says); pick.append(b); return b; });
-  pick.append(about);
   el.dataset.source = "from_" + slot;
   const dials = FOUR.map(k => { const one = id(slot, "d" + (k + 1)), made = pot(one, true); pots.append(made.el); grid.target(one, made.el, made.to); c[one].valueChangedEvent.addListener(() => words(k)); return made; });
   const nothing = make("div", "rk-nothing", "Nothing in this slot"); pots.append(nothing);
@@ -465,7 +463,7 @@ const boxes = ALL.map(slot => {
   if (kind === "mover") small.out(out, "from_" + slot);
   return { el, into, out, value: k => dials[k].value, words, lit, press, show() {
     const part = now(slot);
-    title.textContent = part.name; about.textContent = part.says;
+    title.textContent = part.name;
     picks.forEach((b, n) => b.classList.toggle("rk-on", PARTS[kind][n] === part));
     dials.forEach((made, k) => { const d = part.dials[k]; made.el.classList.toggle("rk-spare", !d); if (d) face(k); });
     way = wayNow();
@@ -485,7 +483,6 @@ const kept = {}, ofSlot = slot => [...FOUR.flatMap(k => ["", "_amt", "_by"].map(
 function swap(slot, n) {
   const was = now(slot), part = PARTS[SLOTS[slot]][n];
   if (was === part) return;
-  if (c.playing.isOn()) return;
   const let_go = FOUR.some(row => targets[c[`row${row + 1}_target`].getScaledValue()].id.startsWith(`s${slot + 1}_d`));
   c[id(slot, "part")].setScaledValue(n);
   refresh();
@@ -577,21 +574,22 @@ function load(kept) {
 const fresh = { v: 7, parts: start, set: { ...first, tempo: 117, col1_row1: 0.4, s1_sw: 4, s1_d1: where(32, 880, 164.81), s1_d2: 0.2, s1_d3: 0.5, s1_d4: 0.45, s2_d1: 0.65, s2_d2: 0.55, s2_d3: 0.5, s2_d4: 0.36,
   s3_d1: where(20, 20000, 765), s3_d2: 0.85, s3_d3: 0, s3_d4: 0, s4_d1: where(0.02, 2.5, 0.065), s4_d2: 0.49, s4_d3: 0, s4_d4: 0.77, s5_d1: 0.5, s5_d2: 0, s5_d3: 0, s5_d4: 0.125, s6_d1: where(0.001, 20, 1.41), s6_d2: where(0.001, 20, 0.1), s6_d3: 0.62, s6_d4: 0.61 } };
 const titleOf = rack => rack.parts.slice(0, 4).filter(p => p !== "empty").map(p => [...PARTS.source, ...PARTS.effect].find(q => q.id === p)?.name ?? p).join(" + ");
-// A button that does one thing when clicked and another when held.
-function holds(el, click, hold) {
-  let timer = 0, held = false;
-  const letGo = () => { clearTimeout(timer); el.classList.remove("rk-saving"); };
-  el.addEventListener("pointerdown", e => { if (e.button) return; held = false; el.classList.add("rk-saving"); timer = setTimeout(() => { held = true; letGo(); hold(); }, 800); });
-  for (const what of ["pointerup", "pointerleave", "pointercancel"]) el.addEventListener(what, letGo);
-  el.addEventListener("click", e => { if (held) { held = false; return; } click(e); });
-}
 const NOT_KEPT = "It couldn't be kept: the file can't be written";
+// A Save button says so, for a moment, when it has.
+function saved(el) { const word = el.dataset.word ??= el.textContent; el.textContent = "Saved"; el.classList.add("rk-on"); clearTimeout(el.timer); el.timer = setTimeout(() => { el.textContent = word; el.classList.remove("rk-on"); }, 1500); }
+// Save, then which rack. Pressed again, Escape, or a click on anything else lets go, so a rack is never saved over by a click that comes later.
+let isSaving = false;
+const saveKey = key("Save", () => aimToSave(!isSaving), "Keeps the rack on the panel: press this, then 1, 2, 3 or 4");
+saveKey.classList.add("rk-save"); at("racksHead").append(saveKey);
+function aimToSave(on) { if (on === isSaving) return; isSaving = on; clearTimeout(saveKey.timer); saveKey.textContent = "Save"; at("racksPane").classList.toggle("rk-where", on); saveKey.classList.toggle("rk-on", on); at("racksSay").textContent = on ? "Click where to save" : "Click one to load it"; if (on) say("Save it where? Click 1, 2, 3 or 4"); else say("Nothing was saved"); }
+document.addEventListener("pointerdown", e => { if (isSaving && !at("racksPane").contains(e.target)) aimToSave(false); }, true);
+document.addEventListener("keydown", e => { if (e.key === "Escape") aimToSave(false); });
 const rackKeys = FOUR.map(n => {
-  const el = make("button", "rk-key rk-rack"), name = make("span"); el.type = "button"; el.title = "Click to load this rack. Hold to save the one on the panel here"; el.append(make("b", "", n + 1), name); at("racks").append(el);
+  const el = make("button", "rk-key rk-rack"), name = make("span"); el.type = "button"; el.title = "Click to load this rack. To keep the one on the panel here, press Save first"; el.append(make("b", "", n + 1), name); at("racks").append(el);
   const show = () => { name.textContent = racks.slots[n] ? titleOf(racks.slots[n]) : "Empty"; };
-  const save = () => { racks.slots[n] = wrap(); show(); say(store.set(racks) ? `Saved in ${n + 1}` : NOT_KEPT); };
-  const pick = () => { if (!racks.slots[n]) return say(`${n + 1} is empty. Hold it to save this rack there`); load(racks.slots[n]); say(`${n + 1}: ${titleOf(racks.slots[n])}`); };
-  holds(el, pick, save);
+  const save = () => { racks.slots[n] = wrap(); show(); aimToSave(false); const isKept = store.set(racks); if (isKept) saved(saveKey); say(isKept ? `Saved in ${n + 1}` : NOT_KEPT); };
+  const pick = () => { if (isSaving) return save(); if (!racks.slots[n]) return say(`${n + 1} is empty. To keep this rack there, press Save, then ${n + 1}`); load(racks.slots[n]); say(`${n + 1}: ${titleOf(racks.slots[n])}`); };
+  el.addEventListener("click", pick);
   show();
   return { el, save, pick };
 });
@@ -603,13 +601,10 @@ c.power.valueChangedEvent.addListener(() => { soundKey.textContent = c.power.isO
 // A new rack is his own init when one is saved, and the built-in one otherwise.
 const startBuiltIn = () => { load(fresh); say("The built-in start: a plucked riff. Turn up the matrix to send it through the effects"); };
 const startAgain = () => { if (!racks.init) return startBuiltIn(); load(racks.init); say("A new rack, from your init"); };
-const saveInit = () => { racks.init = wrap(); say(store.set(racks) ? "Saved as your init: New rack starts here" : NOT_KEPT); };
-const newKey = key("New rack", () => {}, "Click to start again from your init. Hold to save what is on the panel as your init. Shift and click for the built-in start");
-newKey.classList.add("rk-init"); holds(newKey, e => e.shiftKey ? startBuiltIn() : startAgain(), saveInit);
-const modeKeys = [["Build", 0], ["Play", 1]].map(([word, v]) => key(word, () => c.playing.setNormalisedValue(v), v ? "Locks the parts in their slots" : "Choose what goes in each slot"));
-const mode = () => { modeKeys.forEach((b, v) => b.classList.toggle("rk-on", c.playing.isOn() === !!v)); document.body.classList.toggle("rk-playing", c.playing.isOn()); };
-c.playing.valueChangedEvent.addListener(mode); mode();
-at("topLeft").append(...modeKeys, newKey);
+const newKey = key("New rack", e => e.shiftKey ? startBuiltIn() : startAgain(), "Starts again from your init. Shift and click for the built-in start");
+const initKey = key("Save as init", () => { racks.init = wrap(); const isKept = store.set(racks); if (isKept) saved(initKey); say(isKept ? "Saved as your init: New rack starts here" : NOT_KEPT); }, "Keeps what is on the panel as your init, which is what New rack starts from");
+initKey.classList.add("rk-init");
+at("topLeft").append(newKey, initKey);
 const clockBox = make("div", "rk-clock own-box"); clockBox.append(make("b"), make("span", "", "BPM"));
 const tempo = pot("tempo", false), volume = pot("volume", false), outJack = make("div", "rk-jack"); outJack.append(make("i"), make("span", "", "In"));
 { const head = make("div", "rk-under"); head.style.alignSelf = "stretch"; head.append(make("span", "", "Output"), outJack); const two = make("div", "rk-two"); two.append(clockBox, volume.el); at("out").append(head, two); }
@@ -636,13 +631,12 @@ function follow(when = performance.now()) {
 // ---- The controllers. They go by slot, so nothing on them changes when a part does.
 // MIDImix, channel 6 (rig-ctl's patch "rack"): its three rows of eight knobs are the three rows of boxes, four knobs to a box. Faders 1 to 4 are
 // the matrix's top row, how loud each sound is in the output, and 5 to 7 how much of the source goes into each effect, and 8 is the Tempo. Mute 1 to 6 steps a
-// box's switch and Rec 1 to 6 is its red button, or an LFO's Free and In time. With Solo held they put the next part, or the one before, in the box. Mute 7 is Build or Play,
-// Mute 8 the sound, and Rec 7 and 8 the movers' Outs. Solo changes what Mute sends; for Rec, the page watches Solo's own note.
+// box's switch and Rec 1 to 6 is its red button, or an LFO's Free and In time. With Solo held they put the next part, or the one before, in the box. Mute 8 is the sound, and Rec 7 and 8 the movers' Outs. Solo changes what Mute sends; for Rec, the page watches Solo's own note.
 // UC4, setup 15 as it is. Encoder group 1 is the matrix's top two rows and fader group 1 its bottom two, so all of it is under the hands at once.
 // Fader groups 2, 3 and 4 are the small knobs of boxes 1 and 2, 3 and 4, 5 and 6, with their middle at off. Encoder group 2 is the matrix's
 // bottom rows again. Groups 5 to 8 are the same as 1 to 4. In every encoder group, pushes 1 to 4 give a column the next thing to follow, and 5 to
-// 8 wait for where a row should go. In every fader group, fader 9 is the volume, greens 5 and 6 press the movers' Outs, 7 is Build or Play and 8
-// Fine. Greens 1 to 4 of an odd group are the racks: press to load, hold to save. Of an even one, the sound, Build or Play, a new rack and Reset,
+// 8 wait for where a row should go. In every fader group, fader 9 is the volume, greens 5 and 6 press the movers' Outs, 7 is free and 8 is
+// Fine. Greens 1 to 4 of an odd group are the racks: press to load, hold to save. Of an even one, the sound, nothing, a new rack and Reset,
 // the last two held.
 const HANDS = {};   // "channel:cc" to { id } for something turned, or { press }
 let solo = false;   // held on the MIDImix
@@ -651,10 +645,8 @@ const patchingRow = () => document.body.classList.contains("v-patching");
 const touch = one => { const v = c[one].getNormalisedValue(); c[one].setNormalisedValue(v > 0.5 ? v - 0.02 : v + 0.02); c[one].setNormalisedValue(v); };
 const nudged = trigger => { c[trigger].setNormalisedValue(1); c[trigger].setNormalisedValue(0); };
 function nextPart(slot, by) {
-  if (c.playing.isOn()) return say("The parts are locked. Press Mute 7 for Build");
   const all = PARTS[SLOTS[slot]]; swap(slot, (all.indexOf(now(slot)) + by + all.length) % all.length);
 }
-const buildOrPlay = on => { if (!on) return; c.playing.setNormalisedValue(c.playing.isOn() ? 0 : 1); say(c.playing.isOn() ? "Play: the parts are locked" : "Build: the parts can be changed"); };
 const soundOnOff = on => { if (!on) return; if (!live) return say("The browser wants one click first: press Sound off with the mouse"); c.power.setNormalisedValue(c.power.isOn() ? 0 : 1); say(c.power.isOn() ? "Sound on" : "Sound off"); };
 // One that does a thing when pressed and another when held for most of a second.
 function pressOrHold(press, hold, el = null) {
@@ -674,15 +666,15 @@ for (const one of [...FOUR.flatMap(k => [`row${k + 1}_patch`, `col${k + 1}_patch
     const [cc, on] = [[71, GROUPS[0]], [51, GROUPS[1]], [71, GROUPS[1]]][slot >> 1];
     FOUR.forEach(k => uc4(cc + 4 * (slot % 2) + k, { id: id(slot, "d" + (k + 1)) + "_amt", dial: [slot, k], small: true }, on));
   });
-  mix(27, { press: buildOrPlay }); mix(28, { press: soundOnOff });
+  mix(28, { press: soundOnOff });
   [70, 79, 80, 88].forEach((cc, k) => mix(cc, { id: `col${k + 1}_row1` })); [89, 90, 108].forEach((cc, k) => mix(cc, { id: `col1_row${k + 2}` }));
   mix(3, { id: "tempo" }); mix(7, { id: "volume" }); uc4(59, { id: "volume" });
   FOUR.forEach(row => FOUR.forEach(col => { uc4([21, 25, 41, 45][row] + col, { id: `col${col + 1}_row${row + 1}` }); if (row > 1) uc4([51, 55][row - 2] + col, { id: `col${col + 1}_row${row + 1}` }, GROUPS[0]); }));
   const outs = [0, 1].map(k => ({ press: on => { if (on) boxes[4 + k].out.click(); } }));
-  [85, 105].forEach(cc => { uc4(cc, outs[0]); uc4(cc + 1, outs[1]); uc4(cc + 2, { press: buildOrPlay }); });
+  [85, 105].forEach(cc => { uc4(cc, outs[0]); uc4(cc + 1, outs[1]); });
   outs.forEach((out, k) => mix(41 + k, out));
   FOUR.forEach(k => uc4(81 + k, { press: pressOrHold(rackKeys[k].pick, rackKeys[k].save, rackKeys[k].el) }));
-  uc4(101, { press: soundOnOff }); uc4(102, { press: buildOrPlay });
+  uc4(101, { press: soundOnOff });
   uc4(103, { press: pressOrHold(() => say("Hold it to start a new rack"), startAgain) }); uc4(104, { press: pressOrHold(() => say("Hold it to reset the matrix"), () => { at("resets").querySelector(".pill-btn, button").click(); say("The matrix is back to its start"); }) });
   for (const from of [111, 91]) FOUR.forEach(k => { uc4(from + k, { press: on => { if (on) nudged(`col${k + 1}_patch`); } }); uc4(from + 4 + k, { press: on => { if (on) nudged(`row${k + 1}_patch`); } }); });
 }
