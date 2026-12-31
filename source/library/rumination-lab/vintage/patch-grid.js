@@ -38,6 +38,8 @@
 //
 // grid.asking() is what it is waiting for, to show on the screen, and grid.idle is for Lab.working's idle.
 //
+// angleOf (column): for an instrument that spreads a source its own way, the degrees a column is at, or null for none.
+//
 // In a plugin, give { sound: true }: the capsule then steps the columns' sources (params/PatchButtons.h), as well as doing
 // Reset and Example, so all three work with the window closed. The page does Reset and Example too, so a click works while
 // the host isn't playing. A row's patch button needs the window: it waits for a control to be moved.
@@ -65,7 +67,7 @@
     ...(example ? [{ id: "web_example", name: "Example", kind: "trigger", cc: 105, help: "Sets the grid, its rows and its columns to a pattern to start from, replacing what is there. Reset takes it all back" }] : [])
   ].map(one => ({ ...one, ...(one.id in cc && { cc: cc[one.id] }), ...(one.id in starts && { def: starts[one.id] }) }));
 
-  function patchGrid(c, el, { sources, targets, columns, rows, example, coupling, surface = {}, pick = () => null, display = null, say = () => {}, changed = () => {}, also = [], direct = () => false, sound = false, cell = 54, size = 42, neon = 100 }) {
+  function patchGrid(c, el, { sources, targets, columns, rows, example, coupling, surface = {}, angleOf = null, pick = () => null, display = null, say = () => {}, changed = () => {}, also = [], direct = () => false, sound = false, cell = 54, size = 42, neon = 100 }) {
     const sends = columns.map((_, col) => rows.map((_, row) => c[send(col, row)]));
     // The sources are neon bars at the foot of their columns: half lit is 0, where they move nothing.
     const bars = columns.map(() => Vintage.neon({ height: neon, help: "What this column's source is sending now. For a movement, half lit moves nothing, falling it pulls down, climbing it pushes up. For a sound, it is how loud it is" }));
@@ -91,11 +93,11 @@
     const passes = (source, target) => source.carries === "sound" && target.carries === "sound";
     const deaf = col => silent && !!follows(col).input;
     // Columns on the same source share out the circle, from the left. Alone, a column has no angle. The sound does the same.
-    const angle = col => {
+    const angle = angleOf ?? (col => {
       if (follows(col).carries === "sound") return null;
       const same = columns.map((_, k) => k).filter(k => follows(k) === follows(col));
       return same.length > 1 ? Math.round(360 * same.indexOf(col) / same.length) : null;
-    };
+    });
 
     // A name: a mark in its section's colour, the section, then which control or what of it.
     function call(name, section, what) {
