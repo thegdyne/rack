@@ -8,7 +8,6 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 - `source/params/Params.h`: a stepped parameter can have 32 names, for Rack's rows of 28. It was 24.
 
 - Library: a sketch can have one clock for the whole page, `lab.clock()`: any part whose `bpm` is 0 follows it, so they are all on the same beat.
-- `sketch/rack.html`: one Tempo, which Melody follows, and Free / In time on Echo and LFO. Melody's fourth dial is Scale. Racks saved before sound the same. Hold New rack to save an init of your own.
 - Library: a sketch can be played by the melody player: `lab.melody()`. `Melody.h` and `Hooks.h` are untouched.
 - Library: a small knob can be put anywhere on a dial's face, for a panel that spaces its own. Where it isn't told, nothing changed.
 - Library: a sketch can use the spring tank, `lab.spring()`, with `kick()` to knock it, and the complex oscillator, `lab.complex()`.
