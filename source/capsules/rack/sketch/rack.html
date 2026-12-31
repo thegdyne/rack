@@ -150,11 +150,11 @@ function hearing(rate) {
 }
 
 // A dial in time with the song: it steps through note lengths. Movement doesn't step it: the part is given how far it is pushed.
-const NOTES = { "4 bars": [1, 16], "2 bars": [2, 8], "1 bar": [3, 4], "1/2": [4, 2], "1/4 dot": [5, 1.5], "1/4": [6, 1], "1/8 dot": [7, 0.75], "1/4 trip": [8, 2 / 3], "1/8": [9, 0.5], "1/8 trip": [10, 1 / 3], "1/16": [11, 0.25] };   // its place in Division.h, and how many quarter notes
+const NOTES = { "4 bars": [1, 16], "2 bars": [2, 8], "1 bar": [3, 4], "1/2": [4, 2], "1/4 dot": [5, 1.5], "1/4": [6, 1], "1/8 dot": [7, 0.75], "1/4 trip": [8, 2 / 3], "1/8": [9, 0.5], "1/8 trip": [10, 1 / 3], "1/16": [11, 0.25], "1/16 trip": [12, 1 / 6], "1/32": [13, 0.125], "1/64": [14, 0.0625], "1/128": [15, 0.03125] };   // its place in Division.h, and how many quarter notes
 const inTime = (name, lengths, start, help, reach) => ({ ...dial(name, (lengths.indexOf(start) + 0.5) / lengths.length, help, x => lengths[Math.min(lengths.length - 1, Math.floor(x * lengths.length))],
   (v, bpm) => { const s = NOTES[v][1] * 60 / bpm; return `${v} = ${s < 1 ? Math.round(1000 * s) + " ms" : s.toFixed(1) + " s"}`; }, reach), steps: true });
 const ECHO_NOTES = inTime("Time", ["1/16", "1/8 trip", "1/8", "1/4 trip", "1/8 dot", "1/4", "1/4 dot", "1/2"], "1/4", "How long before it comes back, as a note length. Movement bends it off the beat", 0.144);
-const LFO_NOTES = inTime("Rate", ["4 bars", "2 bars", "1 bar", "1/2", "1/4", "1/8", "1/8 trip", "1/16"], "1 bar", "How often it goes round, as a note length. Nothing moves it until it is Free", 0);
+const LFO_NOTES = inTime("Rate", ["4 bars", "2 bars", "1 bar", "1/2", "1/4", "1/8", "1/8 trip", "1/16", "1/16 trip", "1/32", "1/64", "1/128"], "1 bar", "How often it goes round, as a note length. Nothing moves it until it is Free", 0);
 const SCALES = [["Minor", 2], ["Dorian", 1], ["Phrygian", 3], ["Mixolydian", 0]];
 
 const DAMP = dial("Damp", 0.5, "Stack: how tall the stack is. Burst: how soon each burst dies");
@@ -503,7 +503,7 @@ const racks = Object.assign({ now: null, slots: [null, null, null, null] }, stor
 const first = Object.fromEntries(SAVED.map(one => [one, c[one].getScaledValue()]));
 const taken = () => Object.fromEntries(SAVED.map(one => [one, c[one].getScaledValue()]));
 // The parts go by name, so a rack still loads when the library has more of them.
-const wrap = () => ({ v: 6, parts: ALL.map(slot => now(slot).id), set: taken() });
+const wrap = () => ({ v: 7, parts: ALL.map(slot => now(slot).id), set: taken() });
 // A rack saved by the first version, whose parts had fewer dials and in another order: where each one is now, from 0.
 const MOVED = { complex: [0, 1, 3, 2], input: [3], wash: [0, 1, 3, 2], spring: [0, 3], whalesong: [0, 1, 2], grains: [3, 0, 1, 2], echo: [0, 3, 1], heat: [3, 2] };
 // In a saved rack: nothing moves this dial any more, as it is something else now.
@@ -512,11 +512,16 @@ function letGoOf(set, slot, k) {
   FOUR.forEach(row => { if (set[`row${row + 1}_target`] === 4 + 4 * slot + k) { set[`row${row + 1}_target`] = row; FOUR.forEach(col => { set[`col${col + 1}_row${row + 1}`] = 0; }); } });
 }
 function brought(rack) {
-  if (rack.v === 6) return rack;
+  if (rack.v === 7) return rack;
+  if (rack.v === 6) {   // an LFO that is In time, on the note length it had: there were 8 until 31 Dec 2026, and are 12 now, the new ones at the fast end
+    const set = { ...rack.set };
+    ALL.forEach(slot => { const one = id(slot, "d1"); if (rack.parts[slot] === "lfo" && set[id(slot, "sync")]) set[one] = (Math.min(7, Math.floor(8 * set[one])) + 0.5) / 12; });
+    return { ...rack, v: 7, set };
+  }
   if (rack.v === 5) {   // an LFO that is Free, at the speed it had
     const set = { ...rack.set };
     ALL.forEach(slot => { if (rack.parts[slot] === "lfo" && !set[id(slot, "sync")]) set[id(slot, "d1")] *= LFO_WAS; });
-    return { ...rack, v: 6, set };
+    return brought({ ...rack, v: 6, set });
   }
   if (rack.v === 4) {   // Melody's fourth dial was its own Tempo until 29 Dec 2026, and is Scale now. The rack has one Tempo: the first Melody's
     const set = { ...rack.set, tempo: first.tempo }; let told = false;
@@ -572,7 +577,7 @@ function load(kept) {
   refresh();
 }
 // The built-in start is Gareth's own, 29 Dec 2026: a plucked riff into the output, and three effects ready to turn up.
-const fresh = { v: 6, parts: start, set: { ...first, tempo: 117, col1_row1: 0.4, s1_sw: 4, s1_d1: where(32, 880, 164.81), s1_d2: 0.2, s1_d3: 0.5, s1_d4: 0.45, s2_d1: 0.65, s2_d2: 0.55, s2_d3: 0.5, s2_d4: 0.36,
+const fresh = { v: 7, parts: start, set: { ...first, tempo: 117, col1_row1: 0.4, s1_sw: 4, s1_d1: where(32, 880, 164.81), s1_d2: 0.2, s1_d3: 0.5, s1_d4: 0.45, s2_d1: 0.65, s2_d2: 0.55, s2_d3: 0.5, s2_d4: 0.36,
   s3_d1: where(20, 20000, 765), s3_d2: 0.85, s3_d3: 0, s3_d4: 0, s4_d1: where(0.02, 2.5, 0.065), s4_d2: 0.49, s4_d3: 0, s4_d4: 0.77, s5_d1: 0.5, s5_d2: 0, s5_d3: 0, s5_d4: 0.125, s6_d1: where(0.001, 20, 1.41), s6_d2: where(0.001, 20, 0.1), s6_d3: 0.62, s6_d4: 0.61 } };
 const titleOf = rack => rack.parts.slice(0, 4).filter(p => p !== "empty").map(p => [...PARTS.source, ...PARTS.effect].find(q => q.id === p)?.name ?? p).join(" + ");
 // A button that does one thing when clicked and another when held.
