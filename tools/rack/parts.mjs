@@ -11,7 +11,7 @@ function windowOf(page) {
   const all = (from, to) => { if (!page.includes(from)) throw new Error(`rack.html no longer has: ${from}`); page = page.replaceAll(from, to); };
   const cut = (from, until, to) => { const a = page.indexOf(from), b = page.indexOf(until, a); if (a < 0 || b < 0) throw new Error(`rack.html no longer has: ${from.slice(0, 80)}`); page = page.slice(0, a) + to + page.slice(b); };
   const lab = "../../../library/rumination-lab/";
-  swap("<!DOCTYPE html>\n", "<!DOCTYPE html>\n<!-- Written by tools/rack/parts.mjs from the page, sketch/rack.html. Do not edit. -->\n<!-- pictures: nameplate_blank vintage_knob_pointer vintage_neon_bar -->\n");
+  swap("<!DOCTYPE html>\n", "<!DOCTYPE html>\n<!-- Written by tools/rack/parts.mjs from the page, sketch/rack.html. Do not edit. -->\n<!-- pictures: vintage_knob_pointer vintage_neon_bar -->\n");
   swap(/<meta name="claude:search"[^\n]*\n/.exec(page)[0], '<script type="module" src="./plugin/plugin.js"></script>\n');
   swap(`${lab}sketch/sketch.css`, "./walnut.css");
   cut(`<script src="${lab}sketch/sound.js">`, "<style>", "");
