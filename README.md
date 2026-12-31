@@ -2,7 +2,7 @@
 
 A small instrument to build and play. Sounds, effects and movement sit in six boxes and are wired together through a 4 x 4 matrix, in time with your DAW. By Rumination Lab.
 
-**Not released yet.** The plugin has every part of the page and the same panel: four sound boxes (Complex, Tones, Voice, Input, and the effects Wash, Spring, Whalesong, Grains, Echo, Heat), two boxes for movement (LFO, Envelope, Drift, Follower, Melody), the matrix with every target, a small knob beside every dial, and four racks to save. The song and tempo are your DAW's.
+**Not released yet.** The plugin has every part of the page and the same panel: four sound boxes (Complex, Tones, Voice, Input, and the effects Wash, Spring, Whalesong, Grains, Echo, Heat), two boxes for movement (LFO, Envelope, Drift, Follower, Melody), the matrix with every target, a small knob beside every dial and every knob of the matrix, and four racks to save. The song and tempo are your DAW's.
 
 - The page it is made from, with every part: [source/capsules/rack/sketch/rack.html](source/capsules/rack/sketch/rack.html). Download the repo and open it in Chrome.
 - The sound: [source/capsules/rack/Rack.h](source/capsules/rack/Rack.h). `tools/rack/check.mjs` plays the page and the plugin and compares them. The panel and the list of parts are written from the page by `tools/rack/parts.mjs`.

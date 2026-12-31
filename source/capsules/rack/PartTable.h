@@ -125,8 +125,8 @@ inline constexpr std::array<PartSpec, 7> effects { {
         {} } } } } };
 inline constexpr std::array<PartSpec, 5> movers { {
     { "lfo", 4, 2, 4, 0, false, false, false, true, { {
-        { { { 0.447472836254, 0.27, false, 0 }, { 0.5, 0.5, false, 0 }, { 0.5, 0.5, false, 0 }, { 1.0, 0.5, false, 0 } } },
-        { { { 0.3125, 0.0, true, 1 }, { 0.5, 0.5, false, 0 }, { 0.5, 0.5, false, 0 }, { 1.0, 0.5, false, 0 } } },
+        { { { 0.36928031368, 0.222819524707, false, 0 }, { 0.5, 0.5, false, 0 }, { 0.5, 0.5, false, 0 }, { 1.0, 0.5, false, 0 } } },
+        { { { 0.208333333333, 0.0, true, 1 }, { 0.5, 0.5, false, 0 }, { 0.5, 0.5, false, 0 }, { 1.0, 0.5, false, 0 } } },
         {},
         {},
         {},

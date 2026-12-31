@@ -69,7 +69,8 @@ initialisation data, `kept`, when it opens. Rack keeps its four saved racks ther
 `getStateInformation` saves the parameter tree (root tag `PluginState`, `schemaVersion` 1)
 plus the learned MIDI mappings. `setStateInformation` rejects the whole state, keeping the
 current values, if the tag or schema version differs, a parameter appears twice, or a value
-is not a finite number in range. Unknown parameter ids are dropped. Controls in the capsule's
+is not a finite number in range. Unknown parameter ids are dropped. A capsule with `bringUpToDate`
+is then shown an older project's values, to change those whose dials mean something else now. Controls in the capsule's
 optional `notSaved` list (a record button, triggers) are neither saved nor loaded.
 
 A capsule with `saveData` and `loadData` keeps data of its own with the project (Hold Music's

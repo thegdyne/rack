@@ -28,7 +28,7 @@ KINDS.forEach((kind, s) => {
   base[`s${s + 1}_part`] = PARTS[kind].findIndex(p => p.id === fresh.parts[s]); base[`s${s + 1}_sw`] = 0; base[`s${s + 1}_sync`] = 0; base[`s${s + 1}_hit`] = 0;
   for (let k = 1; k < 5; k++) { base[`s${s + 1}_d${k}_amt`] = 0; base[`s${s + 1}_d${k}_by`] = 0; }
 });
-for (let a = 0; a < 4; a++) { base[`col${a + 1}_source`] = a; base[`row${a + 1}_target`] = a; for (let b = 1; b < 5; b++) base[`col${a + 1}_row${b}`] = 0; }
+for (let a = 0; a < 4; a++) { base[`col${a + 1}_source`] = a; base[`row${a + 1}_target`] = a; for (let b = 1; b < 5; b++) for (const end of ["", "_amt", "_by"]) base[`col${a + 1}_row${b}${end}`] = 0; }
 Object.assign(base, fresh.set);
 
 // In its first block, 2.7 ms, the page doesn't know yet how late Whalesong is, so what waits for it starts waiting a block late. Put right here, or every comparison starts apart.
@@ -121,11 +121,17 @@ for (const [id, dials] of [["wash", [0.4, 0.7, 0.6, 0.4]], ["spring", [0.5, 0.6,
 for (const [id, dials] of [["lfo", [0.7, 0.3, 0.6, 0.8]], ["envelope", [0.3, 0.5, 0.7, 0.9]], ["drift", [0.9, 0.6, 0.5, 0.9]], ["follower", [0.3, 0.5, 0.55, 0.9]], ["melody", [0.6, 0.2, 0, 0.4]]])
   labels("mover", id).forEach((name, n) => { cases[`${id}${name && `, ${name}`}, moving a filter, an echo and a send`] = [...set({ ...all, ...into, ...puts(6, id, dials, n), s3_d1_amt: 0.6, s3_d1_by: 2, s4_d2_amt: -0.8, s4_d2_by: 2, col4_source: 5, row4_target: 0, col4_row4: 0.7 }), [96000, "s6_hit", 1], [120064, "s6_hit", 0]]; });
 cases["LFO in time, on both sides"] = set({ ...all, ...into, ...puts(5, "lfo", [0.4, 0.5, 0.5, 1], 1), ...puts(6, "melody", [0.5, 0, 0, 0.1]), s5_sync: 1, s3_d1_amt: 0.7, s3_d1_by: 1 });
+cases["LFO in time at its fastest, 1/128"] = set({ ...all, ...into, ...puts(5, "lfo", [0.96, 0.5, 0.5, 1], 0), ...puts(6, "melody", [0.5, 0, 0, 0.1]), s5_sync: 1, s3_d1_amt: 0.5, s3_d1_by: 1 });
+// The matrix's own small knobs: sends opened from shut and shut from open, beside others that wait for Whalesong; as fast as an LFO goes; and one that moves a dial.
+cases["sends opened and shut by the envelope"] = set({ ...all, ...into, col1_row2: 0, col1_row2_amt: 0.9, col1_row2_by: 2, col3_row1_amt: -1, col3_row1_by: 2, col1_row4_amt: 0.5, col1_row4_by: 1 });
+cases["sends moved by a fast LFO, free"] = set({ ...all, ...into, ...puts(5, "melody", [0.5, 0, 0, 0.1]), ...puts(6, "lfo", [0.97, 0.5, 0.5, 1]), col1_row1_amt: 0.6, col1_row1_by: 2, col2_row1_amt: -0.7, col2_row1_by: 2 });
+cases["a small knob on a send of movement"] = set({ ...all, ...into, col3_source: 5, row3_target: 12, col3_row3: 0.2, col3_row3_amt: 0.7, col3_row3_by: 1, col3_row4: 0.6, col3_row4_amt: -0.5, col3_row4_by: 2 });
 cases["two of the same in a row"] = set({ ...all, col1_row2: 0.7, col2_row3: 0.8, col3_row4: 0.8, ...puts(2, "echo", [0.5, 0.7, 0, 0.4]), ...puts(3, "echo", [0.3, 0.7, 0, 0.4]) });
 // Swapped while it plays, back again too, with sound going round.
 const swaps = [["s2_part", "spring"], ["s1_part", "complex"], ["s3_part", "heat"], ["s4_part", "grains"], ["s2_part", "echo"], ["s1_part", "tones"], ["s6_part", "lfo"], ["s3_part", "empty"], ["s2_part", "wash"], ["s1_part", "voice"], ["s4_part", "whalesong"], ["s5_part", "drift"], ["s5_part", "melody"], ["s3_part", "spring"], ["s1_part", "input"], ["s2_part", "spring"], ["s2_part", "wash"]];
 cases["every box swapped as it plays"] = [...set({ ...all, ...into }), ...swaps.map(([id, to], i) => [Math.round((i + 1) * 20000 / 128) * 128, id, part(Number(id[1]), to)])];
 let seed = 20261231; const roll = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+let second = 247; const other = () => (second = (second * 48271) % 2147483647) / 2147483647;   // dice of its own, so what is thrown for the rest stays the same
 for (let n = 1; n <= 6; n++) {   // everything turned at random, every half second, but nothing fed back hard enough to run away
   const list = set({ ...all, ...into });
   for (let t = 24064; t < 8 * RATE; t += 24064) for (let i = 0; i < 6; i++) {
@@ -136,6 +142,7 @@ for (let n = 1; n <= 6; n++) {   // everything turned at random, every half seco
     else list.push([t, `s${q}_sw`, Math.floor(8 * roll()) % [8, 3, 2, 2, 2, 3][q - 1]]);
   }
   cases[`everything turned at random, ${n}`] = list;
+  if (n <= 3) cases[`the same, with sends moved, ${n}`] = [...list, ...[1, 2, 3, 4].flatMap(col => Array.from({ length: col }, (_, r) => r + 1).filter(row => row < col || row === 1).flatMap(row => { const t = 24064 * (1 + Math.floor(8 * other())); return [[t, `col${col}_row${row}_amt`, Math.round(1000 * (other() - 0.5)) / 1000], [t, `col${col}_row${row}_by`, 1 + Math.floor(2 * other())]]; }))].sort((a, b) => a[0] - b[0]);
 }
 for (let n = 1; n <= 8; n++) {   // the same with any parts, swapped at random. The effects' last dials are what goes round again, so they stay low
   const list = set({ ...all, ...into });

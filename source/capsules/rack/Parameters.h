@@ -44,6 +44,17 @@ inline constexpr std::array<params::SteppedParameter, boxes * dialsInBox> movedB
 inline constexpr std::array<params::FloatParameter, lines * lines> sends { RACK_ROW (1, 0.4f), RACK_ROW (2, 0.0f), RACK_ROW (3, 0.0f), RACK_ROW (4, 0.0f) };
 #undef RACK_ROW
 #undef RACK_CROSS
+// The matrix's own small knobs, in the same order: how far a mover opens or closes each send, and which mover it is.
+#define RACK_MOVED(col, row) params::FloatParameter { "col" #col "_row" #row "_amt", "Column " #col " to row " #row " moved", -1.0f, 1.0f, 0.0f, 1.0f, "", 1 }
+#define RACK_ROW(row) RACK_MOVED (1, row), RACK_MOVED (2, row), RACK_MOVED (3, row), RACK_MOVED (4, row)
+inline constexpr std::array<params::FloatParameter, lines * lines> sendAmounts { RACK_ROW (1), RACK_ROW (2), RACK_ROW (3), RACK_ROW (4) };
+#undef RACK_ROW
+#undef RACK_MOVED
+#define RACK_MOVED_BY(col, row) params::SteppedParameter { "col" #col "_row" #row "_by", "Column " #col " to row " #row " moved by", { "Nothing", "Box 5", "Box 6" }, 3, 0, 1 }
+#define RACK_ROW(row) RACK_MOVED_BY (1, row), RACK_MOVED_BY (2, row), RACK_MOVED_BY (3, row), RACK_MOVED_BY (4, row)
+inline constexpr std::array<params::SteppedParameter, lines * lines> sendMovedBy { RACK_ROW (1), RACK_ROW (2), RACK_ROW (3), RACK_ROW (4) };
+#undef RACK_ROW
+#undef RACK_MOVED_BY
 
 // What feeds each column, and where each row goes: the page's two lists, in its order.
 #define RACK_SOURCE(n, start) params::SteppedParameter { "col" #n "_source", "Column " #n " from", { "Box 1", "Box 2", "Box 3", "Box 4", "Box 5", "Box 6" }, 6, start, 1 }
@@ -88,7 +99,7 @@ inline constexpr std::array<params::FloatParameter, 2> riffs {
 inline constexpr std::array<params::BoolParameter, boxes> buttons { RACK_HIT (1), RACK_HIT (2), RACK_HIT (3), RACK_HIT (4), RACK_HIT (5), RACK_HIT (6) };
 #undef RACK_HIT
 
-// Host parameter order: floats, then stepped, then bools.
+// Host parameter order: floats, then stepped, then bools. New ones go at the end of their list.
 namespace detail
 {
 template <typename Parameter, std::size_t... sizes>
@@ -106,8 +117,8 @@ constexpr auto joined (const std::array<Parameter, sizes>&... lists)
 }
 inline constexpr std::array<params::FloatParameter, 1> master { params::FloatParameter { "volume", "Volume", 0.0f, 1.0f, 0.8f, 1.0f, "", 1 } };
 inline constexpr const auto& volume = master[0];
-inline constexpr auto floats = detail::joined (master, dials, amounts, sends, riffs);
-inline constexpr auto stepped = detail::joined (parts, switches, timings, sources, targets, movedBy);
+inline constexpr auto floats = detail::joined (master, dials, amounts, sends, riffs, sendAmounts);
+inline constexpr auto stepped = detail::joined (parts, switches, timings, sources, targets, movedBy, sendMovedBy);
 // Build and Play: on, the panel keeps the parts in their boxes.
 inline constexpr std::array<params::BoolParameter, 1> locks { params::BoolParameter { "playing", "Play", false, 1 } };
 inline constexpr auto bools = detail::joined (buttons, locks);

@@ -346,6 +346,67 @@ TEST_CASE ("Rack: a project that opens, or a rack that loads, is left as it is",
         CHECK (near (rack.values[id], value));
 }
 
+TEST_CASE ("Rack: a mover opens and closes a send by its small knob", "[rack][sends]")
+{
+    // A steady drone, and a square LFO round once a second: up for the first half, down for the second.
+    const auto heard = [] (float knob, float amount) {
+        Player p;
+        for (const auto& [id, value] : std::map<std::string, float> { { "s1_part", 1.0f }, { "s1_d3", 1.0f }, { "s5_part", 0.0f }, { "s5_sw", 2.0f }, { "s5_d1", 0.5f }, { "s5_d2", 0.5f }, { "s5_d3", 0.5f }, { "s5_d4", 1.0f }, { "s6_part", 2.0f }, { "col1_row1", knob }, { "col1_row1_amt", amount }, { "col1_row1_by", 1.0f } })
+            p.values[id] = value;
+        p.play (0.0, 4.0);
+        const auto most = [&] (double from, double to) {
+            auto x = 0.0f;
+            for (auto i = static_cast<std::size_t> (from * rate); i < static_cast<std::size_t> (to * rate); ++i)
+                x = std::max (x, std::abs (p.out[i]));
+            return x;
+        };
+        return std::pair { most (2.1, 2.45), most (2.6, 2.95) };
+    };
+    const auto opened = heard (0.0f, 1.0f), closed = heard (0.5f, -1.0f), still = heard (0.5f, 0.0f);
+    CHECK (opened.first > 0.05f);
+    CHECK (opened.second < 1.0e-4f);
+    CHECK (closed.first < 1.0e-4f);
+    CHECK (closed.second > 0.05f);
+    CHECK (std::abs (still.first - still.second) < 0.1f * still.first);
+}
+
+TEST_CASE ("Rack: a send on a dial that has gone lets go of its small knob as well", "[rack][swap][sends]")
+{
+    Whole w;
+    w.values["row3_target"] = 8.0f;   // box 2's first dial
+    w.values["col1_row3"] = 0.7f;
+    w.values["col1_row3_amt"] = 0.5f;
+    w.values["col1_row3_by"] = 2.0f;
+    w.values["col1_row2_amt"] = -0.4f;
+    w.values["col1_row2_by"] = 1.0f;
+    w.run();
+    w.values["s2_part"] = 4.0f;
+    w.run();
+    CHECK (near (w.values["col1_row3_amt"], 0.0));
+    CHECK (near (w.values["col1_row3_by"], 0.0));
+    CHECK (near (w.values["col1_row2_amt"], -0.4));   // that row still goes where it went
+    CHECK (near (w.values["col1_row2_by"], 1.0));
+}
+
+TEST_CASE ("Rack: an older project's LFO keeps its speed", "[rack]")
+{
+    const auto brought = [] (std::map<std::string, float> project) {
+        capsule::Capsule::bringUpToDate ([&] (const char* id) -> std::optional<float> { return project.contains (id) ? std::optional (project.at (id)) : std::nullopt; },
+            [&] (const char* id, float value) { project.at (id) = value; });
+        return project;
+    };
+    // Free, at 7 Hz of 0.01 to 20, and in time on the last of 8 lengths, 1/16. Drift is left alone.
+    const auto seven = static_cast<float> (std::log (700.0) / std::log (2000.0));
+    auto is = brought ({ { "s5_part", 0.0f }, { "s5_sync", 0.0f }, { "s5_d1", seven }, { "s6_part", 0.0f }, { "s6_sync", 1.0f }, { "s6_d1", 0.94f } });
+    CHECK (near (is.at ("s5_d1"), std::log (700.0) / std::log (10000.0)));
+    CHECK (static_cast<int> (12.0f * is.at ("s6_d1")) == 7);
+    is = brought ({ { "s5_part", 2.0f }, { "s5_sync", 0.0f }, { "s5_d1", 0.5f } });
+    CHECK (near (is.at ("s5_d1"), 0.5));
+    // One of today's is as it is.
+    is = brought ({ { "col1_row1_amt", 0.0f }, { "s5_part", 0.0f }, { "s5_sync", 0.0f }, { "s5_d1", 0.5f } });
+    CHECK (near (is.at ("s5_d1"), 0.5));
+}
+
 // For tools/rack/check.mjs.
 TEST_CASE ("Rack: play a list of settings to a file", "[.rack-file]")
 {

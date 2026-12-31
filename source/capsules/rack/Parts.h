@@ -452,11 +452,11 @@ public:
 private:
     double wave (const Told& t) noexcept
     {
-        static constexpr std::array lengths { 16.0, 8.0, 4.0, 2.0, 1.0, 0.5, 1.0 / 3.0, 0.25 };   // 4 bars to 1/16, in quarter notes
+        static constexpr std::array lengths { 16.0, 8.0, 4.0, 2.0, 1.0, 0.5, 1.0 / 3.0, 0.25, 1.0 / 6.0, 0.125, 0.0625, 0.03125 };   // 4 bars to 1/128, in quarter notes
         if (t.inTime)
-            turns = (*t.ticks)[0].beat / lengths[index (std::min (7, static_cast<int> (8.0 * t.dial[0])))];
+            turns = (*t.ticks)[0].beat / lengths[index (std::min (11, static_cast<int> (12.0 * t.dial[0])))];
         else
-            turns += times (0.01, 20.0, t.dial[0]) * frame / rate;
+            turns += times (0.01, 100.0, t.dial[0]) * frame / rate;
         const auto whole = std::floor (turns), p = turns - whole, mid = 0.5 + 0.48 * either (t.dial[1]);
         const auto lean = p < mid ? 0.5 * p / mid : 0.5 + 0.5 * (p - mid) / (1.0 - mid);
         if (t.way == 3)

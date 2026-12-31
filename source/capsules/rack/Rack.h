@@ -43,6 +43,10 @@ struct Controls
     Dials<double> dial {}, amount {};     // 0 to 1, -1 to 1
     Dials<int> by {};                     // 0 for nothing, or a mover: 1 is box 5, 2 is box 6
     std::array<std::array<double, four>, four> send {};   // [row][column]
+    std::array<std::array<double, four>, four> sendAmount {};   // -1 to 1: its small knob
+    std::array<std::array<int, four>, four> sendBy {};    // as by
+    // Whether a mover has this send.
+    [[nodiscard]] bool isMoved (std::size_t row, std::size_t col) const noexcept { return sendBy[row][col] > 0 && std::abs (sendAmount[row][col]) > 0.0; }
     std::array<int, four> source { 0, 1, 2, 3 };          // a box, for each column
     std::array<int, four> target { 0, 1, 2, 3 };          // for each row: the output, the way in of box 2, 3 or 4, then every dial
     std::array<int, boxes> way {};        // the switches, 0 to 7
@@ -88,6 +92,9 @@ public:
         nextNote = 0;
         gains.fill (0.0f);
         wanted.fill (0.0);
+        isOpen.fill (false);
+        follows.fill (0.002);
+        sendNow.fill (0.0);
         waits.fill (0.0f);
         waitsTo.fill (0.0);
         gate.fill (1.0f);
@@ -138,6 +145,8 @@ public:
     [[nodiscard]] const std::array<double, 5>& levels() const noexcept { return level; }
     [[nodiscard]] const std::array<double, movers>& movement() const noexcept { return moved; }
     [[nodiscard]] const std::array<double, places>& reached() const noexcept { return place; }
+    // Where the matrix's knobs are, with what a mover has done to them: columns 1 to 4 of row 1, then row 2.
+    [[nodiscard]] const std::array<double, 16>& sending() const noexcept { return sendNow; }
     [[nodiscard]] const std::array<double, 3>& waysIn() const noexcept { return entering; }
     // Whether every part is on its shelf or in its box. For tests, which play faster than the parts are made again.
     [[nodiscard]] bool isStocked() const noexcept
@@ -266,14 +275,26 @@ private:
 
         // The matrix. Sound into a way in is a send. Movement into one opens and closes it. Anything into a dial pushes it.
         wanted.fill (0.0);
+        isOpen.fill (false);
+        follows.fill (0.002);
         push.fill (0.0);
         gateTo.fill (1.0);
         const auto rests = [&] (std::size_t k) { return specOf (4 + k, c.part[4 + k]).rests; };
         for (std::size_t row = 0; row < 4; ++row)
             for (std::size_t col = 0; col < 4; ++col)
             {
-                const auto k = c.send[row][col];
+                // Its small knob: a mover opens or closes the send from where its knob is set. One that is moved counts as open all the time, even while it is
+                // shut, or the paths kept in step with it would shift each time it came and went. And it keeps up with its mover: smoothed as for a hand, a
+                // fast LFO is lost.
+                const auto isMoved = c.isMoved (row, col);
+                const auto k = sendNow[4 * row + col] = isMoved ? unit (c.send[row][col] + c.sendAmount[row][col] * moved[index (std::min (c.sendBy[row][col], 2) - 1)]) : c.send[row][col];
                 const auto a = index (std::clamp (c.source[col], 0, 5)), b = index (std::clamp (c.target[row], 0, 27));
+                if (b < 4 && a < 4 && (isMoved || k > 0.0))
+                {
+                    isOpen[4 * b + a] = true;
+                    if (isMoved)
+                        follows[4 * b + a] = 0.01;
+                }
                 if (k <= 0.0)
                     continue;
                 if (b < 4 && a < 4)
@@ -295,10 +316,10 @@ private:
             const auto before = b == 0 ? std::size_t { 4 } : b;
             auto latest = 0.0;
             for (std::size_t a = 0; a < before; ++a)
-                if (wanted[4 * b + a] > 0.0)
+                if (isOpen[4 * b + a])
                     latest = std::max (latest, arrives[a]);
             for (std::size_t a = 0; a < before; ++a)
-                waitsTo[4 * b + a] = wanted[4 * b + a] > 0.0 ? latest - arrives[a] : 0.0;
+                waitsTo[4 * b + a] = isOpen[4 * b + a] ? latest - arrives[a] : 0.0;
             if (b != 0)
                 arrives[b] = latest + specOf (b, boxes[b].part < 0 ? c.part[b] : boxes[b].part).late;
         }
@@ -339,7 +360,7 @@ private:
             for (std::size_t col = 0; col < 4; ++col)
                 if (index (c.source[col]) == q)
                     for (std::size_t row = 0; row < 4; ++row)
-                        used = used || c.send[row][col] > 0.0;
+                        used = used || c.send[row][col] > 0.0 || c.isMoved (row, col);
             // A part that nothing listens to sleeps after ten seconds, so an unplugged box costs nothing.
             box.awake = used ? 10.0 : std::max (0.0, box.awake - frame / rate);
             box.isAwake = box.awake > 0.0;
@@ -517,7 +538,7 @@ private:
         {
             const auto at = 4 * b + a;
             const auto& box = boxes[a];
-            const auto g = static_cast<double> (gains[at] += static_cast<float> ((wanted[at] - static_cast<double> (gains[at])) * 0.002));
+            const auto g = static_cast<double> (gains[at] += static_cast<float> ((wanted[at] - static_cast<double> (gains[at])) * follows[at]));
             waits[at] += static_cast<float> ((waitsTo[at] - static_cast<double> (waits[at])) * 0.001);
             if (g < 1e-6)
                 continue;
@@ -638,6 +659,8 @@ private:
     std::size_t nextNote = 0;
     Drone drone;
     std::array<float, 16> gains {}, waits {};
+    std::array<bool, 16> isOpen {};
+    std::array<double, 16> follows {}, sendNow {};   // follows: how quickly each send goes where it is wanted
     std::array<double, 16> wanted {}, waitsTo {};
     std::array<float, 4> gate {};
     std::array<double, 4> gateTo {};

@@ -53,7 +53,12 @@ public:
         for (std::size_t row = 0; row < param::lines; ++row)
         {
             for (std::size_t col = 0; col < param::lines; ++col)
-                s.send[row][col] = static_cast<double> (get (param::sends[row * param::lines + col]));
+            {
+                const auto i = row * param::lines + col;
+                s.send[row][col] = static_cast<double> (get (param::sends[i]));
+                s.sendAmount[row][col] = static_cast<double> (get (param::sendAmounts[i]));
+                s.sendBy[row][col] = step (param::sendMovedBy[i]);
+            }
             s.source[row] = step (param::sources[row]);
             s.target[row] = step (param::targets[row]);
         }
@@ -115,7 +120,12 @@ public:
         for (std::size_t row = 0; row < param::lines; ++row)
         {
             for (std::size_t col = 0; col < param::lines; ++col)
-                number (param::sends[row * param::lines + col], given.send[row][col], asked.send[row][col]);
+            {
+                const auto i = row * param::lines + col;
+                number (param::sends[i], given.send[row][col], asked.send[row][col]);
+                number (param::sendAmounts[i], given.sendAmount[row][col], asked.sendAmount[row][col]);
+                step (param::sendMovedBy[i], given.sendBy[row][col], asked.sendBy[row][col]);
+            }
             step (param::targets[row], given.target[row], asked.target[row]);
         }
         for (std::size_t m = 0; m < param::riffs.size(); ++m)
@@ -124,6 +134,25 @@ public:
             number (param::riffs[m], given.riff[4 + m], asked.riff[4 + m]);
         }
         asked = given;
+    }
+
+    // A project from before 31 Dec 2026, 21:00, whose matrix had no small knobs. An LFO's Rate went up to 20 Hz then, or stepped through 8 note lengths, and
+    // goes to 100 Hz and through 12 now: it is given the place on the dial with the speed it had, as the page does for its racks. saved (id) is a value it
+    // holds, if it does.
+    template <typename Saved, typename Put>
+    static void bringUpToDate (Saved&& saved, Put&& put)
+    {
+        if (saved (param::sendAmounts[0].id))
+            return;
+        for (std::size_t m = 0; m < param::timings.size(); ++m)
+        {
+            const auto& rate = param::dials[(4 + m) * param::dialsInBox];
+            const auto part = saved (param::parts[4 + m].id), inTime = saved (param::timings[m].id), was = saved (rate.id);
+            if (! part || ! was || std::lround (*part) != 0)
+                continue;
+            put (rate.id, inTime && *inTime >= 0.5f ? (std::min (7.0f, std::floor (8.0f * *was)) + 0.5f) / 12.0f
+                                                    : *was * static_cast<float> (std::log (20.0 / 0.01) / std::log (100.0 / 0.01)));
+        }
     }
 
     // Nothing of its own is saved: this is how it hears that a project has opened, and brought every setting with it.
@@ -136,13 +165,15 @@ public:
             changes.loading (value > 0.5);
     }
 
-    // What the page shows: how loud the four sounds and the output are, the two movers (-1 to 1), and what goes into boxes 2 to 4; where each dial has been moved to; and
+    // What the page shows: how loud the four sounds and the output are, the two movers (-1 to 1), and what goes into boxes 2 to 4; where each dial has been moved to, and
+    // each of the matrix's knobs; and
     // whether the host plays, and its tempo.
     template <typename Out>
     void live (Out&& send) const
     {
         list (send, "lamps", lamps);
         list (send, "places", places);
+        list (send, "sends", sends);
         list (send, "song", song);
     }
 
@@ -171,6 +202,8 @@ private:
             put (lamps[at++], coarse (v));
         for (std::size_t i = 0; i < places.size(); ++i)
             put (places[i], coarse (rack.reached()[i + 4]));
+        for (std::size_t i = 0; i < sends.size(); ++i)
+            put (sends[i], coarse (rack.sending()[i]));
         put (song[0], rack.playing());
         put (song[1], std::round (10.0 * rack.tempo()) / 10.0);
     }
@@ -182,6 +215,7 @@ private:
     std::array<bool, param::boxes> wasHeld {};
     std::array<std::atomic<float>, 10> lamps {};
     std::array<std::atomic<float>, 24> places {};
+    std::array<std::atomic<float>, 16> sends {};
     std::array<std::atomic<float>, 2> song {};
 };
 }

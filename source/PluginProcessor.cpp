@@ -227,6 +227,32 @@ concept IsTold = requires (C& c) { c.tell (std::string_view {}, 1.0); };
 template <typename C>
 concept KeepsFile = requires { { C::keeps } -> std::convertible_to<const char*>; };
 
+// A capsule whose dials have changed what they mean says what an older project's values are now.
+struct SavedValue
+{
+    std::optional<float> operator() (const char*) const { return {}; }
+};
+template <typename C>
+concept BringsUpToDate = requires { C::bringUpToDate (SavedValue {}, [] (const char*, float) {}); };
+template <typename C>
+void bringUpToDate (juce::XmlElement& project)
+{
+    if constexpr (BringsUpToDate<C>)
+    {
+        const auto saved = [&] (const char* id) -> std::optional<float> {
+            if (const auto* p = project.getChildByAttribute ("id", id))
+                return static_cast<float> (p->getDoubleAttribute ("value"));
+            return {};
+        };
+        C::bringUpToDate (saved, [&] (const char* id, float value) {
+            if (auto* p = project.getChildByAttribute ("id", id))
+                p->setAttribute ("value", static_cast<double> (value));
+        });
+    }
+    else
+        juce::ignoreUnused (project);
+}
+
 template <typename C>
 void tellTo (C& c, const juce::String& name, double value)
 {
@@ -906,6 +932,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
                 xml->removeChildElement (child, true);
             child = next;
         }
+        bringUpToDate<capsule::Capsule> (*xml);
 #ifdef PLUGIN_DEBUG_LOG
         const engine::DebugLog::Because because { *debugLog, engine::debug::By::project };
 #endif

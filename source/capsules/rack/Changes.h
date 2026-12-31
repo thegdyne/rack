@@ -80,6 +80,8 @@ private:
             {
                 c.target[row] = static_cast<int> (row);
                 c.send[row].fill (0.0);
+                c.sendAmount[row].fill (0.0);
+                c.sendBy[row].fill (0);
             }
     }
     void turn (std::size_t q, Controls& c) noexcept

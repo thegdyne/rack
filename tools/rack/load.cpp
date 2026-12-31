@@ -38,7 +38,7 @@ Values with (Values all, const Values& more)
 Values matrix (Values all, float amount)
 {
     for (auto& [id, v] : all)
-        if (id.starts_with ("col") && id.find ("_row") != std::string::npos)
+        if (id.starts_with ("col") && id.size() == 9)   // colN_rowN: not its small knob
             v = amount;
     return all;
 }
@@ -127,6 +127,9 @@ int main (int count, char** words)
     for (int q = 1; q <= 4; ++q)
         for (int k = 1; k <= 4; ++k)
             worst = with (worst, { { "s" + std::to_string (q) + "_d" + std::to_string (k) + "_amt", 0.2f }, { "s" + std::to_string (q) + "_d" + std::to_string (k) + "_by", 1.0f + static_cast<float> (k % 2) } });
+    for (int col = 1; col <= 4; ++col)
+        for (int row = 1; row <= 4; ++row)
+            worst = with (worst, { { "col" + std::to_string (col) + "_row" + std::to_string (row) + "_amt", 0.2f }, { "col" + std::to_string (col) + "_row" + std::to_string (row) + "_by", 1.0f + static_cast<float> (row % 2) } });
     say (std::string ("the heaviest: Complex, three of ") + effects[static_cast<std::size_t> (heaviest.second)] + ", all moving", weigh (worst, 128, 2.0 * seconds));
     say ("a part swapped ten times a second, all on", weigh (wired, 128, 4.0 * seconds, true));
     for (const auto block : { 64, 256, 512 })

@@ -26,22 +26,23 @@
   const ins = boxes.map(b => b.into && lampOf(b.into)), outs = boxes.map(b => lampOf(b.out)), outLamp = lampOf(outJack);
 
   // lamps: how loud the four sounds and the output are, where the two movers are, and what goes into boxes 2 to 4. places: where every dial has been moved to.
-  // song: whether the host plays, and its tempo (Capsule.h, live).
-  function heard({ lamps, places, song }, changed) {
+  // sends: where each of the matrix's knobs is, with what a mover has done to it. song: whether the host plays, and its tempo (Capsule.h, live).
+  function heard({ lamps, places, sends: sending, song }, changed) {
     if (changed.includes("song") && song) {
       const played = songPlays, was = drumsBpm; [songPlays, drumsBpm] = [song[0] > 0.5, song[1]];
       pace(); if (was !== drumsBpm) lengths(); if (played !== songPlays) redraw();
     }
     if (!lamps || !places || !changed.some(name => name !== "song")) return;
     const levels = lamps.slice(0, 5), movers = lamps.slice(5, 7);
-    live = { levels, movers, places: [1, 1, 1, 1, ...places], turned: FOUR.map(k => { const a = c[`col${k + 1}_source`].getScaledValue(); return a < 4 ? levels[a] : movers[a - 4]; }) };
+    live = { levels, movers, sends: sending, places: [1, 1, 1, 1, ...places], turned: FOUR.map(k => { const a = c[`col${k + 1}_source`].getScaledValue(); return a < 4 ? levels[a] : movers[a - 4]; }) };
     boxes.forEach((b, k) => { outs[k](k < 4 ? levels[k] : now(k).rests ? movers[k - 4] : 0.5 + 0.5 * movers[k - 4]); ins[k]?.(lamps[6 + k]); });
     outLamp(levels[4]);
     const loud = levels[4] > 0 ? Math.pow(10, (levels[4] - 1) * 42 / 20) : 0; meter.hit([loud, loud]);
     // The matrix's bars ease to where they are going, a step each time they are shown, and the plugin says nothing more once nothing changes: so a few more.
     if (!easing) setTimeout(ease, 34); easing = 9;
     grid.show({ turned: live.turned, places: live.places, silent: false }); small.show(movers);
-    if (changed.includes("lamps")) redraw();
+    if (sending && changed.includes("sends")) sends.forEach((one, k) => { if (small.moves(one)) slotsOf[one].to(sending[k]); });
+    if (changed.includes("lamps") || changed.includes("sends")) redraw();
   }
   let easing = 0;
   function ease() { if (--easing <= 0) return void (easing = 0); grid.show({ turned: live.turned, places: live.places, silent: false }); setTimeout(ease, 34); }
