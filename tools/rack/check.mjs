@@ -31,10 +31,12 @@ Object.assign(base, fresh.set);
 
 // In its first block, 2.7 ms, the page doesn't know yet how late Whalesong is, so what waits for it starts waiting a block late. Put right here, or every comparison starts apart.
 const late = "slots[b].part?.late ?? 0", sound = code("sound").replace(late, "partIn(b, c[IDS[b].part]).late ?? 0");
-if (!code("sound").includes(late)) throw new Error("rack.html has changed: look at how this check starts it");
+// And each block it is asked whether Whalesong is singing by itself.
+const song = "notch: part(3) }).run(fed);", parts = code("parts").replace(song, "notch: part(3) }).run(fed, globalThis.sang ||= o.sings());");
+if (!code("parts").includes(song) || !code("sound").includes(late)) throw new Error("rack.html has changed: look at how this check starts it");
 let Sketch = null;
 globalThis.currentTime = 0;
-new Function("sampleRate", "registerProcessor", "AudioWorkletProcessor", `${code("parts")}${sound}\n(${thread.trim()})();`)(RATE, (_, C) => { Sketch = C; },
+new Function("sampleRate", "registerProcessor", "AudioWorkletProcessor", `${parts}${sound}\n(${thread.trim()})();`)(RATE, (_, C) => { Sketch = C; },
   class { constructor() { this.port = { postMessage(m) { if (m.error) throw new Error(m.error); } }; } });
 function pagePlays(changes, seconds) {
   const c = Object.fromEntries(Object.entries(base).map(([id, v]) => [id, Math.fround(v)]));
@@ -104,14 +106,18 @@ for (let n = 1; n <= 6; n++) {   // everything turned at random, every half seco
 }
 // Compiled strictly, all of these are 70 to 145 dB down. The plugin is built with fast maths, which rounds the last digits another way, and a voice that feeds
 // itself drifts a little for it: 30 dB is the limit SynthVoice's own test has for that, and it has to be as loud throughout. A Whalesong that sings by
-// itself starts from those last digits, so it is held to its loudness: the plugin compiled two ways differs from itself as much.
-const LIMIT = process.argv[3] === "strict" ? -60 : -30, sings = new Set(["sent back round the matrix", "wash held, shimmer, wild", "Whalesong howling into itself"]);
+// itself starts from those last digits, so it is held to its loudness: the plugin compiled two ways differs from itself as much. The page's own Whalesong says
+// whether it sang, and then the same run is played again with it on Calm, where it doesn't, and has to be as near as any other.
+const LIMIT = process.argv[3] === "strict" ? -60 : -30, loops = new Set(["sent back round the matrix", "Whalesong howling into itself"]);   // these two sing by going round the matrix
 cases["Whalesong howling into itself"] = set({ ...all, ...into, col3_row3: 0.75 });
 const loud = (x, h) => { let sum = 0; for (let i = h * RATE; i < (h + 1) * RATE; i++) sum += x[i] * x[i]; return 10 * Math.log10(sum / RATE + 1e-7); };
-for (const [name, changes] of Object.entries(cases)) {
-  const a = pagePlays(changes, 8), b = pluginPlays(changes, 8), { worst, loudest } = apart(a, b, 8), off = Math.max(...Array.from({ length: 16 }, (_, h) => Math.abs(loud(a, h) - loud(b, h))));
-  say((worst < LIMIT || sings.has(name)) && off < 0.25 && loudest > 0.01, `${name}: ${worst.toFixed(0)} dB apart at the worst${sings.has(name) ? " (it sings)" : ""}, ${off.toFixed(2)} dB in loudness, peak ${loudest.toFixed(2)}`);
+function compare(name, changes) {
+  globalThis.sang = false;
+  const a = pagePlays(changes, 8), sings = globalThis.sang || loops.has(name), b = pluginPlays(changes, 8), { worst, loudest } = apart(a, b, 8), off = Math.max(...Array.from({ length: 16 }, (_, h) => Math.abs(loud(a, h) - loud(b, h))));
+  say((worst < LIMIT || sings) && off < 0.25 && loudest > 0.01, `${name}: ${worst.toFixed(0)} dB apart at the worst${sings ? " (it sings)" : ""}, ${off.toFixed(2)} dB in loudness, peak ${loudest.toFixed(2)}`);
+  if (globalThis.sang) compare(`${name}, on Calm`, changes.filter(([, id]) => id !== "s3_sw"));
 }
+for (const [name, changes] of Object.entries(cases)) compare(name, changes);
 // The host's block changes nothing.
 const round = cases["sent back round the matrix"], plain = pluginPlays(round, 8);
 for (const block of [64, 100, 256, 441, 1024]) { const { worst } = apart(plain, pluginPlays(round, 8, { block }), 8); say(worst < -100, `blocks of ${block}: ${worst.toFixed(0)} dB from blocks of 128`); }
