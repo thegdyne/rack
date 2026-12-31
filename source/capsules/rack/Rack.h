@@ -18,7 +18,7 @@
 #include <cstdint>
 #include <utility>
 
-// Rack's sound: what the page (sketch/rack.html) does in JavaScript, in C++, with the parts of Gareth's start patch: Voice, Wash, Whalesong,
+// Rack's sound: what the page (sketch/rack.html, beside this) does in JavaScript, in C++, with the parts of Gareth's start patch: Voice, Wash, Whalesong,
 // Echo, Melody and Envelope. tools/rack/check.mjs plays the page and this and compares them.
 //
 // Frames. The page works in blocks of 128 samples: movement and settings are worked out once for each, and a sound sent back round the matrix

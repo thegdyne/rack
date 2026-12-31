@@ -7,9 +7,9 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const tests = resolve(process.argv[2] ?? "Builds/local/Tests"), RATE = 48000, BPM = 117, folder = mkdtempSync(join(tmpdir(), "rack-"));
-const sketch = name => readFileSync(new URL(`../../source/library/rumination-lab/sketch/${name}`, import.meta.url), "utf8");
+const read = path => readFileSync(new URL(`../../source/${path}`, import.meta.url), "utf8"), sketch = name => read(`library/rumination-lab/sketch/${name}`);
 globalThis.window = {}; globalThis.Lab = {};
-const lab = sketch("lab-sketch.js"), page = sketch("rack.html");
+const lab = sketch("lab-sketch.js"), page = read("capsules/rack/sketch/rack.html");
 (0, eval)(sketch("sound.js"));
 const bytes = Uint8Array.from(Buffer.from(window.RUMINATION_SOUND, "base64"));
 const thread = lab.match(/function soundThread\(\) \{[\s\S]*?\n  \}\n/)[0];
