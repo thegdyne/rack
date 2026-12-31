@@ -108,7 +108,7 @@
         <div id="grid"></div>
       </section>
       <div class="rk-row">
-        <section class="pane metal" id="racksPane"><div class="rk-under" id="racksHead"><span>Racks</span><span style="font-weight:500">Click one to load it</span></div><div class="rk-racks" id="racks"></div></section>
+        <section class="pane metal" id="racksPane"><div class="rk-under" id="racksHead"><span>Racks</span><span id="racksSay" style="font-weight:500">Click one to load it</span></div><div class="rk-racks" id="racks"></div></section>
         <section class="pane metal rk-out" id="out"></section>
       </div>
     </div>
@@ -584,7 +584,7 @@ function saved(el) { const word = el.dataset.word ??= el.textContent; el.textCon
 let isSaving = false;
 const saveKey = key("Save", () => aimToSave(!isSaving), "Keeps the rack on the panel: press this, then 1, 2, 3 or 4");
 saveKey.classList.add("rk-save"); at("racksHead").append(saveKey);
-function aimToSave(on) { if (on === isSaving) return; isSaving = on; clearTimeout(saveKey.timer); saveKey.textContent = "Save"; at("racksPane").classList.toggle("rk-where", on); saveKey.classList.toggle("rk-on", on); if (on) say("Save it where? Click 1, 2, 3 or 4"); else say("Nothing was saved"); }
+function aimToSave(on) { if (on === isSaving) return; isSaving = on; clearTimeout(saveKey.timer); saveKey.textContent = "Save"; at("racksPane").classList.toggle("rk-where", on); saveKey.classList.toggle("rk-on", on); at("racksSay").textContent = on ? "Click where to save" : "Click one to load it"; if (on) say("Save it where? Click 1, 2, 3 or 4"); else say("Nothing was saved"); }
 document.addEventListener("pointerdown", e => { if (isSaving && !at("racksPane").contains(e.target)) aimToSave(false); }, true);
 document.addEventListener("keydown", e => { if (e.key === "Escape") aimToSave(false); });
 const rackKeys = FOUR.map(n => {
