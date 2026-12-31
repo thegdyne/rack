@@ -1,31 +1,59 @@
-RACK: results for 5b1328c (branch rack-every-part), 31 December 2026
+RACK: results for 5dd9c6b (branch rack-every-part), 31 December 2026
 
-  Step 1, fetch, check out 5b1328c, submodules:            PASS
-  Step 2, Mac: Tests, Release:                             PASS  All tests passed (21966187 assertions in 364 test cases)
-          node tools/rack/check.mjs:                       PASS  "THE SAME as the page" (whole output below)
-          scripts/build-local.sh:                          PASS  AU and VST3 installed; auval: AU VALIDATION SUCCEEDED
-          compile warnings:                                none (Tests, AU, VST3)
-  Step 3, only if step 2 failed:                           not needed
-  Step 4, workstation and scripts/to-synth.sh:             PASS  Rack.clap 5b1328c on the M920, 19:38; no warnings
-          sha256 4f99fa430c63631301a10968efc4de5b2fa7d223925f265b186c70965f254de3 on both
-  Step 5, sound load on the M920:                          NOT RUN (told not to, after the crash). rack-load was built and
-          copied to /tmp/rack-load on the M920, and is still there.
-  Step 6, panel load on the workstation:                   PASS  (below). Standalone built with no warnings.
-          Screenshot:                                      FAILED, none. gnome-screenshot could not capture over ssh and
-          hung; it was stopped.
-  Step 7, make main the default branch:                    NOT DONE (the work turned to the crash). main is still e2d2a89.
+IN SHORT
+  All passed. Rack.clap 5dd9c6b is on the M920. Playing with the panel open, the panel did not vanish in the 20 s measured.
+  Panel WebKitWebProcess 51.7% of a core, its parent 15.5%, the plugin host 16.8%.
 
-  The crash on the M920 at 19:40 is in rack-crash.txt.
+  Step 1, Mac (~/src/rack): check out 5dd9c6b, submodules    PASS
+          build, Release                                     PASS  no compile warnings
+          ctest                                              PASS  100% of 366 tests
+          ./Builds/Tests                                     PASS  All tests passed (21966189 assertions in 364 test cases)
+          node tools/rack/check.mjs Builds/Tests             PASS  "THE SAME as the page" (whole output below)
+          scripts/build-local.sh                             PASS  AU and VST3 installed, auval passed, no warnings
+  Step 2, workstation: same commit, scripts/to-synth.sh      PASS  Rack.clap on the M920; no warnings
+          sha256 on the M920 and the workstation, both:
+          3e37b0e30984b519f976db5a84e7d95e8afd023ba0f7836cee830eedf52ba528
+  Step 3, Bitwig restarted                                   DONE by the agent, at Gareth's later request, at 20:36
+          (systemctl --user restart synth-host.service). It came back active.
+  Step 4, load while playing                                 DONE  (below)
+  Step 5, sound load                                         DONE  (below). /tmp/rack-load deleted.
+  Step 6, default branch of thegdyne/rack                    DONE  was plugin-start-patch, now main.
+          main is at e2d2a89, so it does not have 5b1328c or 5dd9c6b.
 
-STEP 6, scripts/weight.sh, whole output
+STEP 4, on the M920, looking only, 20:48:36 to 20:48:56, Rack playing
 ----------------------------------------------------------------------
-Rack: panel 34% of a core (limit 60), sound 7% (limit 30)
-  most of it: WebKitWebProces / WebKitWebProces 33%, Rack / Rack 6%
-  the cores were going at 71% of full speed
-light enough
-----------------------------------------------------------------------
+process                              of one core     RSS      PSS
+Rack's WebKitWebProcess                    51.7%  302 MB   229 MB
+its panel's parent (juce_linux_subprocess) 15.5%  145 MB    57 MB
+Rack's BitwigPluginHost                    16.8%   80 MB    52 MB
+8 cores, about 3.6 GHz of a top 4.3 GHz when read at the end. All three were still there at the end.
+The panel had opened at 20:48:11, 25 s before the measurement began.
 
-STEP 2, node tools/rack/check.mjs, whole output
+STEP 5, /tmp/rack-load 5, after playing stopped (Bitwig and Rack's panel still open), 20:49 to 20:51
+  The program was the one built from 5b1328c at 19:38; its sources are unchanged in 5dd9c6b.
+----------------------------------------------------------------------
+at a sound thread's priority
+% of the time a block has                       average  999 in 1000  slowest
+his start patch                                    7.4%         9.0%     9.1%
+his start patch, the whole matrix on              10.8%        11.8%    11.9%
+only Complex                                       2.2%         3.3%     3.4%
+only Tones                                         2.4%         3.0%     3.3%
+only Voice                                         1.7%         2.4%     2.5%
+only Input                                         1.7%         3.5%     3.6%
+Voice and Wash                                     3.5%         4.6%     4.7%
+Voice and Spring                                   7.4%         9.0%     9.1%
+Voice and Whalesong                                7.7%         8.9%     9.1%
+Voice and Grains                                   2.6%         3.5%     3.6%
+Voice and Echo                                     2.3%         3.6%     3.7%
+Voice and Heat                                     4.6%         5.4%     5.9%
+the heaviest: Complex, three of Whalesong, all moving    20.5%        22.5%    22.7%
+a part swapped ten times a second, all on          8.3%        17.6%    18.3%
+the heaviest, in blocks of 64                     20.9%        24.7%    26.0%
+the heaviest, in blocks of 256                    19.9%        20.8%    20.8%
+the heaviest, in blocks of 512                    19.8%        20.6%    20.6%
+The limit is half: the heaviest rack's slowest block under 50%, in blocks of 128.
+
+STEP 1, node tools/rack/check.mjs, whole output
 ----------------------------------------------------------------------
 pass  opens on his start patch
 pass  ui/index.html is what the page says
