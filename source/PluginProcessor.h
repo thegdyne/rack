@@ -61,6 +61,11 @@ public:
     // playheads. Named lists of numbers. Message thread; the editor asks at the frame rate.
     using LiveValues = std::vector<std::pair<juce::String, std::vector<float>>>;
     LiveValues liveValues();
+    // What the page tells the capsule that isn't a parameter (its tell()), and the text it keeps in the capsule's file (its keeps):
+    // empty if there is none. Message thread.
+    void pageTells (const juce::String& name, double value);
+    juce::String kept() const;
+    bool keep (const juce::String& text) const;
     // False for a control the capsule lists in notSaved: a project neither saves nor loads it.
     static bool isSaved (const juce::String& id);
     // Installs a mapping MIDI learn has caught. Message thread, on a 10 ms timer; public so

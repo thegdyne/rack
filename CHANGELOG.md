@@ -6,6 +6,8 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 ## Unreleased
 
 - `source/params/Params.h`: a stepped parameter can have 32 names, for Rack's rows of 28. It was 24.
+- A capsule's page can tell the capsule something that isn't a parameter (`plugin.tell`, the capsule's `tell`), and keep some text in a file for every
+  project (`plugin.keep`, the capsule's `keeps`). A capsule with neither is as it was.
 
 - Library: a sketch can have one clock for the whole page, `lab.clock()`: any part whose `bpm` is 0 follows it, so they are all on the same beat.
 - Library: a sketch can be played by the melody player: `lab.melody()`. `Melody.h` and `Hooks.h` are untouched.

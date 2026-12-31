@@ -10,15 +10,16 @@
 #include <random>
 #include <cstdint>
 #include <span>
+#include <string_view>
 #include <vector>
 
 // Rack: a small instrument to build and play. One source, three effects and two movers, each picked from several, wired through a 4 x 4 matrix and small
 // knobs, in time with the host. The sound is Rack.h. It opens on Gareth's start patch.
 namespace capsule
 {
-// The editor's size: the page is drawn at this size.
-inline constexpr int editorWidth = 1400;
-inline constexpr int editorHeight = 900;
+// The editor's size. The page is 2540 by 1369, and is shown at 0.6 of that, or as big as the window is made.
+inline constexpr int editorWidth = 1524;
+inline constexpr int editorHeight = 822;
 
 using Settings = Controls;
 
@@ -26,6 +27,7 @@ class Capsule
 {
 public:
     static constexpr double tailSeconds = 60.0;
+    static constexpr const char* keeps = "racks.json";   // the four racks and his init, as the page writes them
     // The red buttons are held, not set.
     static constexpr std::array notSaved { param::buttons[0].id, param::buttons[1].id, param::buttons[2].id, param::buttons[3].id, param::buttons[4].id, param::buttons[5].id };
 
@@ -127,6 +129,12 @@ public:
     // Nothing of its own is saved: this is how it hears that a project has opened, and brought every setting with it.
     void saveData (std::vector<std::uint8_t>&) const {}
     void loadData (std::span<const std::uint8_t>) noexcept { changes.loaded(); }
+    // The page is loading a rack: every setting comes with it.
+    void tell (std::string_view name, double value) noexcept
+    {
+        if (name == "loading")
+            changes.loading (value > 0.5);
+    }
 
     // What the page shows: how loud the four sounds and the output are, the two movers (-1 to 1), and what goes into boxes 2 to 4; where each dial has been moved to; and
     // whether the host plays, and its tempo.
@@ -141,8 +149,8 @@ public:
 private:
     template <typename Value>
     static void put (std::atomic<float>& to, Value value) noexcept { to.store (static_cast<float> (value), std::memory_order_relaxed); }
-    // In hundredths, so what hardly moves isn't sent to the page again.
-    static double coarse (double x) noexcept { return std::round (100.0 * x) / 100.0; }
+    // In fiftieths, so what hardly moves isn't sent to the page again.
+    static double coarse (double x) noexcept { return std::round (50.0 * x) / 50.0; }
 
     template <typename Out, std::size_t n>
     static void list (Out&& send, const char* name, const std::array<std::atomic<float>, n>& from)

@@ -12,7 +12,7 @@ in every capsule, all in namespace `capsule`: its parameter lists (`Parameters.h
 (`midi-map.json`), its page or its controls, with its images and fonts (`ui/`), and its own tests (`tests/`). Everything else
 in `source/` is the framework. `CAPSULE_DIR` in CMakeLists.txt picks the capsule: it is on the
 include path, so the framework includes `<Capsule.h>` and `<Parameters.h>` by name, and CMake
-builds only that capsule's sources, `ui/` folder, map and tests. There is one capsule, `example`.
+builds only that capsule's sources, `ui/` folder, map and tests. The one built here is `rack`; `example` is the starter's.
 
 ## Signal path
 
@@ -59,7 +59,10 @@ A capsule can have more than `read`, `prepare` and `process`; the list is in a c
 cycle), each part only if the host gave it; the library's `Clock.h` takes it from there. One with
 `takeMoves` is asked after each `process` which parameters it wants set, and the plugin sets them
 as it does for a CC. One with `saveData` and `loadData` keeps data of its own with the project
-(see State).
+(see State). One with `tell` hears what its page says with `plugin.tell (name, number)`, on the message thread and in step
+with the page's moves of parameters. One with `keeps`, a file name, has a file for text its page keeps for every project
+(`plugin.keep (text)`), in a folder of the plugin's name in the user's application data; the page finds it in the
+initialisation data, `kept`, when it opens. Rack keeps its four saved racks there.
 
 ## State
 

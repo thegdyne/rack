@@ -108,5 +108,7 @@ inline constexpr std::array<params::FloatParameter, 1> master { params::FloatPar
 inline constexpr const auto& volume = master[0];
 inline constexpr auto floats = detail::joined (master, dials, amounts, sends, riffs);
 inline constexpr auto stepped = detail::joined (parts, switches, timings, sources, targets, movedBy);
-inline constexpr auto bools = detail::joined (buttons);
+// Build and Play: on, the panel keeps the parts in their boxes.
+inline constexpr std::array<params::BoolParameter, 1> locks { params::BoolParameter { "playing", "Play", false, 1 } };
+inline constexpr auto bools = detail::joined (buttons, locks);
 }

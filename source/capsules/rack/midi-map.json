@@ -122,6 +122,7 @@
     {"id": "s6_sync", "name": "Box 6 timing", "kind": "choice", "cc": null, "source": "assigned", "options": ["Free", "In time"]},
     {"id": "s6_seed", "name": "Box 6 riff", "kind": "continuous", "cc": null, "source": "assigned"},
     {"id": "s3_hit", "name": "Box 3 button", "kind": "toggle", "cc": null, "source": "assigned", "reaction": "momentary"},
-    {"id": "s4_hit", "name": "Box 4 button", "kind": "toggle", "cc": null, "source": "assigned", "reaction": "momentary"}
+    {"id": "s4_hit", "name": "Box 4 button", "kind": "toggle", "cc": null, "source": "assigned", "reaction": "momentary"},
+    {"id": "playing", "name": "Play", "kind": "toggle", "cc": null, "source": "assigned"}
   ]
 }

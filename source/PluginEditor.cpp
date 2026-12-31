@@ -84,6 +84,18 @@ PluginEditor::PluginEditor (PluginProcessor& owner)
                                             [&owner] (const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion) {
                                                 completion (args.size() < 2 ? juce::var() : owner.positionForText (args[0].toString(), args[1].toString()));
                                             })
+                       // What a capsule's page tells it, and what it keeps in a file (plugin.js, tell and keep).
+                       .withInitialisationData ("kept", owner.kept())
+                       .withNativeFunction ("pageTells",
+                                            [&owner] (const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion) {
+                                                if (args.size() > 1)
+                                                    owner.pageTells (args[0].toString(), static_cast<double> (args[1]));
+                                                completion ({});
+                                            })
+                       .withNativeFunction ("pageKeeps",
+                                            [&owner] (const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion) {
+                                                completion (! args.isEmpty() && owner.keep (args[0].toString()));
+                                            })
                        // The page is ready for live values, and has none yet (plugin.js).
                        .withEventListener ("pluginLiveWanted",
                                            [this] (const juce::var&) {

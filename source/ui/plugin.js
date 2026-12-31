@@ -1,4 +1,4 @@
-import { getSliderState, getToggleState } from "./index.js";
+import { getNativeFunction, getSliderState, getToggleState } from "./index.js";
 import { setUpMidiLearn } from "./midi.js";
 import { createGestures, hostParameter, link } from "./page-link.js";
 import { pluginText } from "./plugin-text.js";
@@ -21,6 +21,7 @@ const parameters = new Map();
 for (const { id } of data.rotaryParameters ?? []) parameters.set(id, hostParameter(id, getSliderState(id), false));
 for (const id of data.toggleParameters ?? []) parameters.set(id, hostParameter(id, getToggleState(id), true));
 
+const tellPlugin = getNativeFunction("pageTells"), keepText = getNativeFunction("pageKeeps");
 const gestures = createGestures();
 window.addEventListener("pointerdown", event => {
   if (event.button === 0 && !event.ctrlKey) gestures.press();   // the others open the MIDI menu
@@ -60,6 +61,11 @@ window.plugin = {
     liveListeners.add(fn);
     if (liveListeners.size === 1) window.__JUCE__.backend.emitEvent("pluginLiveWanted", {});
   },
+  // Tells the capsule something that isn't a parameter (its tell (name, number)). In step with link: what was moved before it arrives before it.
+  tell(name, value = 1) { tellPlugin(name, value); },
+  // Keeps some text in the capsule's file (Capsule::keeps), for every project and every copy of the plugin. It is there when the window next opens, as
+  // window.__JUCE__.initialisationData.kept[0].
+  keep(text) { keepText(text); },
   // The plugin's own readout ("340 ms") and its reading of typed text (plugin-text.js).
   text: pluginText,
 };

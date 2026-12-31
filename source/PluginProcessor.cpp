@@ -189,6 +189,10 @@ namespace
 //                                                  parameters (engine/StateData.h): on the message thread
 //   void loadData (std::span<const std::uint8_t>)  given that back when a project opens (empty if it
 //                                                  has none), with processing held off
+//   void tell (name, number)                       something its page says that isn't a parameter (plugin.js, tell): on the message
+//                                                  thread, in step with the page's moves of parameters
+//   static constexpr const char* keeps             a file for what its page keeps for every project (plugin.js, keep), in a folder
+//                                                  of the plugin's name where the system has such files
 //   void debug (out)                               only in a debug build (engine/DebugLog.h): calls out (name, value)
 //                                                  for its own columns in the log, on the message thread, as live. A
 //                                                  bool or whole number is a state: each change is noted as an event
@@ -217,6 +221,35 @@ concept KeepsData = requires (C& c, const C& k, std::vector<std::uint8_t>& out) 
     k.saveData (out);
     c.loadData (std::span<const std::uint8_t> {});
 };
+
+template <typename C>
+concept IsTold = requires (C& c) { c.tell (std::string_view {}, 1.0); };
+template <typename C>
+concept KeepsFile = requires { { C::keeps } -> std::convertible_to<const char*>; };
+
+template <typename C>
+void tellTo (C& c, const juce::String& name, double value)
+{
+    if constexpr (IsTold<C>)
+        c.tell (std::string_view (name.toRawUTF8()), value);
+    else
+        juce::ignoreUnused (c, name, value);
+}
+
+template <typename C>
+juce::File fileOf()
+{
+    if constexpr (KeepsFile<C>)
+    {
+        auto folder = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory);
+       #if JUCE_MAC
+        folder = folder.getChildFile ("Application Support");
+       #endif
+        return folder.getChildFile (JucePlugin_Name).getChildFile (C::keeps);
+    }
+    else
+        return {};
+}
 
 template <typename C>
 void saveDataOf (const C& c, juce::MemoryBlock& state)
@@ -655,6 +688,21 @@ PluginProcessor::LiveValues PluginProcessor::liveValues()
     debugLog->pageTook (list);
 #endif
     return list;
+}
+
+void PluginProcessor::pageTells (const juce::String& name, double value) { tellTo (dsp, name, value); }
+
+juce::String PluginProcessor::kept() const
+{
+    const auto file = fileOf<capsule::Capsule>();
+    return file.existsAsFile() ? file.loadFileAsString() : juce::String();
+}
+
+bool PluginProcessor::keep (const juce::String& text) const
+{
+    const auto file = fileOf<capsule::Capsule>();
+    // By way of a second file, so one cut short never takes the place of the last good one.
+    return file != juce::File() && file.getParentDirectory().createDirectory().wasOk() && file.replaceWithText (text, false, false, "\n");
 }
 
 int PluginProcessor::getNumPrograms()

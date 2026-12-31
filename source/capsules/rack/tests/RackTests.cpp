@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <optional>
 #include <random>
+#include <thread>
 
 namespace
 {
@@ -171,7 +172,7 @@ TEST_CASE ("Rack: thrown about at random it never breaks or goes over full", "[r
             for (const auto* s : capsule::param::stepped)
                 if (id == s->id)
                     return static_cast<float> (s->count - 1);
-            return id == capsule::param::riff.id ? capsule::param::riff.maximum : 1.0f;
+            return id.ends_with ("_seed") ? capsule::param::riffs[0].maximum : 1.0f;
         };
         for (int n = 0; n < 200; ++n)
         {
@@ -215,7 +216,134 @@ TEST_CASE ("Rack: Dice throws one riff for each press", "[rack]")
     run();
     REQUIRE (thrown.size() == 1);
     CHECK (thrown[0] >= 0.0f);
-    CHECK (thrown[0] <= capsule::param::riff.maximum);
+    CHECK (thrown[0] <= capsule::param::riffs[0].maximum);
+}
+
+TEST_CASE ("Rack: swapping parts while it plays doesn't click, and a part comes back as new", "[rack][swap]")
+{
+    // A low drone, straight out and through box 2, while box 2 is swapped ten times a second. Heat, Whalesong and Grains change the tone itself, so they aren't in this.
+    Player p;
+    for (const auto& [id, value] : std::map<std::string, float> { { "s1_part", 1.0f }, { "s1_d1", 0.2f }, { "s5_part", 0.0f }, { "col1_row2", 0.6f }, { "col2_row1", 0.6f }, { "s2_d4", 0.1f } })
+        p.values[id] = value;
+    p.play (0.0, 1.0);
+    const auto step = [&] (std::size_t from) {
+        auto most = 0.0f;
+        for (auto i = from + 1; i < p.out.size(); ++i)
+            most = std::max (most, std::abs (p.out[i] - p.out[i - 1]));
+        return most;
+    };
+    const auto calm = step (24000);
+    const auto start = p.out.size();
+    for (int n = 0; n < 40; ++n)
+    {
+        p.values["s2_part"] = std::array { 6.0f, 0.0f, 1.0f, 4.0f }[static_cast<std::size_t> (n % 4)];
+        p.play (2.0 + n * 0.2, 0.1);
+        while (! p.rack.isStocked())
+            std::this_thread::yield();
+    }
+    // A new reverb or echo hears the drone begin, and repeats that softly, as on the page. A part cut off or dropped in would step by as much as the drone is loud.
+    const auto loud = std::abs (*std::max_element (p.out.begin() + 24000, p.out.end(), [] (float a, float b) { return std::abs (a) < std::abs (b); }));
+    INFO ("the drone's own largest step " << calm << ", its peak " << loud << ", the largest step in swapping " << step (start));
+    CHECK (step (start) < 0.05f * loud);
+    CHECK (p.firstSound (start, 0.05f) >= 0);
+}
+
+namespace
+{
+struct Whole
+{
+    Whole() { capsule.prepare (rate, read()); }
+    capsule::Settings read() const
+    {
+        return capsule::Capsule::read ([this] (const auto& p) { return values.at (p.id); });
+    }
+    // Some blocks, as the host gives them, with what the capsule moves moved. How many controls that was.
+    int run (int blocks = 3)
+    {
+        auto moves = 0;
+        std::vector<float> left (128), right (128);
+        for (int i = 0; i < blocks; ++i)
+        {
+            capsule.process (left.data(), right.data(), 128, read());
+            capsule.takeMoves ([&] (const auto& p, float value) {
+                values.at (p.id) = value;
+                ++moves;
+            });
+        }
+        return moves;
+    }
+    std::map<std::string, float> values = script::defaults();
+    capsule::Capsule capsule;
+};
+bool near (float a, double b) { return std::abs (static_cast<double> (a) - b) < 1.0e-5; }
+}
+
+TEST_CASE ("Rack: another part starts with its own settings, and gets its old ones back", "[rack][swap]")
+{
+    Whole w;
+    CHECK (w.run() == 0);   // nothing moves by itself
+    w.values["s2_d1"] = 0.9f;
+    w.values["s2_d1_amt"] = 0.5f;
+    w.values["s2_d1_by"] = 1.0f;
+    w.values["row3_target"] = 8.0f;   // box 2's first dial
+    w.values["col1_row3"] = 0.7f;
+    w.run();
+    w.values["s2_part"] = 4.0f;   // Echo
+    w.run();
+    CHECK (near (w.values["s2_d1"], capsule::parts::effects[4].dial[0][0].start));
+    CHECK (near (w.values["s2_d4"], 0.35));
+    CHECK (near (w.values["s2_d1_amt"], 0.0));
+    CHECK (near (w.values["s2_d1_by"], 0.0));
+    CHECK (near (w.values["row3_target"], 2.0));   // unplugged, and turned down
+    CHECK (near (w.values["col1_row3"], 0.0));
+    w.values["s2_part"] = 0.0f;
+    w.run();
+    CHECK (near (w.values["s2_d1"], 0.9));
+    CHECK (near (w.values["s2_d1_amt"], 0.5));
+    CHECK (near (w.values["s2_d1_by"], 1.0));
+}
+
+TEST_CASE ("Rack: a dial that is something else on another setting of the switch keeps a place for each", "[rack][swap]")
+{
+    Whole w;
+    w.values["s4_d1"] = 0.3f;
+    w.run();
+    w.values["s4_sw"] = 1.0f;   // Echo, In time
+    w.run();
+    CHECK (near (w.values["s4_d1"], 0.6875));   // 1/4
+    w.values["s4_d1"] = 0.2f;
+    w.run();
+    w.values["s4_sw"] = 0.0f;
+    w.run();
+    CHECK (near (w.values["s4_d1"], 0.3));
+    w.values["s4_sw"] = 1.0f;
+    w.run();
+    CHECK (near (w.values["s4_d1"], 0.2));
+}
+
+TEST_CASE ("Rack: a project that opens, or a rack that loads, is left as it is", "[rack][swap]")
+{
+    const std::map<std::string, float> other { { "s1_part", 0.0f }, { "s1_sw", 2.0f }, { "s1_d3", 0.9f }, { "s2_part", 5.0f }, { "s2_d1", 0.77f }, { "s6_part", 0.0f }, { "s6_sync", 1.0f }, { "s6_d1", 0.11f }, { "row2_target", 9.0f }, { "col1_row2", 0.4f } };
+    Whole project;
+    project.run();
+    for (const auto& [id, value] : other)
+        project.values[id] = value;
+    project.capsule.loadData ({});
+    CHECK (project.run() == 0);
+
+    // From the page they come one at a time, with blocks in between.
+    Whole rack;
+    rack.run();
+    rack.capsule.tell ("loading", 1.0);
+    for (const auto& [id, value] : other)
+    {
+        rack.values[id] = value;
+        CHECK (rack.run (1) == 0);
+    }
+    rack.capsule.tell ("loading", 0.0);
+    CHECK (rack.run() == 0);
+    for (const auto& [id, value] : other)
+        CHECK (near (rack.values[id], value));
 }
 
 // For tools/rack/check.mjs.

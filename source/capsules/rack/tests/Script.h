@@ -81,9 +81,9 @@ inline bool play (const std::string& from, const std::string& to)
         }
         for (std::size_t i = 0; i < left.size(); ++i)
         {
-            const auto from = 2 * (static_cast<std::size_t> (at) + i);
-            left[i] = from + 1 < coming.size() ? coming[from] : 0.0f;
-            right[i] = from + 1 < coming.size() ? coming[from + 1] : 0.0f;
+            const auto place = 2 * (static_cast<std::size_t> (at) + i);
+            left[i] = place + 1 < coming.size() ? coming[place] : 0.0f;
+            right[i] = place + 1 < coming.size() ? coming[place + 1] : 0.0f;
         }
         while (! rack.isStocked())
             std::this_thread::yield();

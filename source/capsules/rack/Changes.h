@@ -10,7 +10,7 @@
 //   Another part in a box starts with its own settings, or those it had when it was last in that box. A matrix row on one of the old part's dials is unplugged.
 //   A switch that makes a dial something else (Echo's Time in seconds, or as a note length) gives it a setting of its own for each.
 //
-// A project that opens brings its own settings, so nothing moves then: tell it with loaded().
+// A project that opens brings its own settings, so nothing moves then: tell it with loaded(), or with loading() while a rack's settings arrive.
 namespace capsule
 {
 class Changes
@@ -22,14 +22,20 @@ public:
         parts = {};
         dials = {};
         isLoaded.store (false);
+        isLoading.store (false);
     }
     void loaded() noexcept { isLoaded.store (true); }
+    void loading (bool is) noexcept
+    {
+        isLoading.store (is);
+        isLoaded.store (true);   // the last of them can come between two blocks
+    }
 
     // What the settings have to be, given what they are. Once a block, before the sound.
     Controls settle (const Controls& asked) noexcept
     {
         auto c = asked;
-        if (! isLoaded.exchange (false))
+        if (! isLoaded.exchange (false) && ! isLoading.load())
             for (std::size_t q = 0; q < Controls::boxes; ++q)
             {
                 if (c.part[q] != known.part[q])
@@ -92,6 +98,6 @@ private:
     Controls known;
     std::array<std::array<std::optional<Kept>, mostParts>, Controls::boxes> parts {};
     std::array<std::array<std::array<std::array<std::optional<double>, 8>, 4>, mostParts>, Controls::boxes> dials {};
-    std::atomic<bool> isLoaded { false };
+    std::atomic<bool> isLoaded { false }, isLoading { false };
 };
 }
