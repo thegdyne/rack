@@ -171,6 +171,9 @@ const VOICES = [
   { name: "Chords", model: 14, gain: 1.5, a: dial("Chord", 0.3, "Which chord, of eleven", x => x, v => String(1 + Math.round(10 * v))), b: dial("Wave", 0.3, "The wave it is made of"), set: (a, b) => [a, 0.3, b] }];
 const midiOf = hz => 69 + 12 * Math.log2(hz / 440);
 
+// The LFO's Rate went up to 20 Hz until 31 Dec 2026. A rack saved before then is given the place on the dial with the speed it had (brought, below).
+const LFO_TOP = 100, LFO_WAS = Math.log(20 / 0.01) / Math.log(LFO_TOP / 0.01);
+
 const PARTS = {
   source: [
     { id: "complex", name: "Complex", says: "Two oscillators pushing each other", pitched: true, switch: { name: "Way", labels: ["Push", "Stack", "Burst"], help: "How the two meet" },
@@ -252,7 +255,7 @@ const PARTS = {
     { id: "empty", name: "Empty", says: "Nothing in this slot", dials: [], make() { const out = stereo(); return { run: () => out }; } }],
   mover: [
     { id: "lfo", name: "LFO", says: "A wave going round", colour: 0, switch: { name: "Wave", labels: ["Sine", "Triangle", "Square", "Random"], help: "Its shape" }, timed: "Rate", ways: [null, { 0: LFO_NOTES }],
-      dials: [dial("Rate", where(0.01, 20, 0.3), "How often it goes round", times(0.01, 20), v => v < 1 ? (1 / v).toFixed(1) + " s" : hertz(v), 0.27), dial("Skew", 0.5, "Pushes the middle of the wave to one side", x => 2 * x - 1, either), OFFSET(), AMOUNT()],
+      dials: [dial("Rate", where(0.01, LFO_TOP, 0.3), "How often it goes round", times(0.01, LFO_TOP), v => v < 1 ? (1 / v).toFixed(1) + " s" : hertz(v), 0.27 * LFO_WAS), dial("Skew", 0.5, "Pushes the middle of the wave to one side", x => 2 * x - 1, either), OFFSET(), AMOUNT()],
       make(lab, rate) { let turns = 0; const wave = ([speed, skew], { sw, sync, beat, n }) => {
         if (sync) turns = beat / NOTES[speed][1]; else turns += speed * n / rate; const whole = Math.floor(turns), p = turns - whole, mid = 0.5 + 0.48 * skew, lean = p < mid ? 0.5 * p / mid : 0.5 + 0.5 * (p - mid) / (1 - mid);
         if (sw === 3) { let x = Math.imul(whole + 77, 0x9e3779b1); x = Math.imul(x ^ x >>> 16, 0x85ebca6b); x = Math.imul(x ^ x >>> 13, 0xc2b2ae35); return ((x ^ x >>> 16) >>> 0) / 2147483648 - 1; }
@@ -500,7 +503,7 @@ const racks = Object.assign({ now: null, slots: [null, null, null, null] }, stor
 const first = Object.fromEntries(SAVED.map(one => [one, c[one].getScaledValue()]));
 const taken = () => Object.fromEntries(SAVED.map(one => [one, c[one].getScaledValue()]));
 // The parts go by name, so a rack still loads when the library has more of them.
-const wrap = () => ({ v: 5, parts: ALL.map(slot => now(slot).id), set: taken() });
+const wrap = () => ({ v: 6, parts: ALL.map(slot => now(slot).id), set: taken() });
 // A rack saved by the first version, whose parts had fewer dials and in another order: where each one is now, from 0.
 const MOVED = { complex: [0, 1, 3, 2], input: [3], wash: [0, 1, 3, 2], spring: [0, 3], whalesong: [0, 1, 2], grains: [3, 0, 1, 2], echo: [0, 3, 1], heat: [3, 2] };
 // In a saved rack: nothing moves this dial any more, as it is something else now.
@@ -509,7 +512,12 @@ function letGoOf(set, slot, k) {
   FOUR.forEach(row => { if (set[`row${row + 1}_target`] === 4 + 4 * slot + k) { set[`row${row + 1}_target`] = row; FOUR.forEach(col => { set[`col${col + 1}_row${row + 1}`] = 0; }); } });
 }
 function brought(rack) {
-  if (rack.v === 5) return rack;
+  if (rack.v === 6) return rack;
+  if (rack.v === 5) {   // an LFO that is Free, at the speed it had
+    const set = { ...rack.set };
+    ALL.forEach(slot => { if (rack.parts[slot] === "lfo" && !set[id(slot, "sync")]) set[id(slot, "d1")] *= LFO_WAS; });
+    return { ...rack, v: 6, set };
+  }
   if (rack.v === 4) {   // Melody's fourth dial was its own Tempo until 29 Dec 2026, and is Scale now. The rack has one Tempo: the first Melody's
     const set = { ...rack.set, tempo: first.tempo }; let told = false;
     ALL.forEach(slot => {
@@ -517,7 +525,7 @@ function brought(rack) {
       const fourth = id(slot, "d4"); if (!told) { set.tempo = Math.round(50 + 150 * rack.set[fourth]); told = true; }
       letGoOf(set, slot, 3); set[fourth] = 0.125;
     });
-    return { ...rack, v: 5, set };
+    return brought({ ...rack, v: 5, set });
   }
   if (rack.v === 3) {   // Wash's third dial was Index until 29 Dec 2026, and is Tone now: it starts in the middle, with nothing moving it
     const set = { ...rack.set };
@@ -564,7 +572,7 @@ function load(kept) {
   refresh();
 }
 // The built-in start is Gareth's own, 29 Dec 2026: a plucked riff into the output, and three effects ready to turn up.
-const fresh = { v: 5, parts: start, set: { ...first, tempo: 117, col1_row1: 0.4, s1_sw: 4, s1_d1: where(32, 880, 164.81), s1_d2: 0.2, s1_d3: 0.5, s1_d4: 0.45, s2_d1: 0.65, s2_d2: 0.55, s2_d3: 0.5, s2_d4: 0.36,
+const fresh = { v: 6, parts: start, set: { ...first, tempo: 117, col1_row1: 0.4, s1_sw: 4, s1_d1: where(32, 880, 164.81), s1_d2: 0.2, s1_d3: 0.5, s1_d4: 0.45, s2_d1: 0.65, s2_d2: 0.55, s2_d3: 0.5, s2_d4: 0.36,
   s3_d1: where(20, 20000, 765), s3_d2: 0.85, s3_d3: 0, s3_d4: 0, s4_d1: where(0.02, 2.5, 0.065), s4_d2: 0.49, s4_d3: 0, s4_d4: 0.77, s5_d1: 0.5, s5_d2: 0, s5_d3: 0, s5_d4: 0.125, s6_d1: where(0.001, 20, 1.41), s6_d2: where(0.001, 20, 0.1), s6_d3: 0.62, s6_d4: 0.61 } };
 const titleOf = rack => rack.parts.slice(0, 4).filter(p => p !== "empty").map(p => [...PARTS.source, ...PARTS.effect].find(q => q.id === p)?.name ?? p).join(" + ");
 // A button that does one thing when clicked and another when held.
@@ -779,7 +787,7 @@ const IDS = SLOTS.map((_, s) => ({ part: `s${s + 1}_part`, sw: `s${s + 1}_sw`, s
 function sent(s, b, before, i, into) {
   let l = 0, r = 0;
   for (let a = 0; a < 4; a++) {
-    const at = 4 * b + a, slot = s.slots[a], g = s.gains[at] += (s.wanted[at] - s.gains[at]) * 0.002;
+    const at = 4 * b + a, slot = s.slots[a], g = s.gains[at] += (s.wanted[at] - s.gains[at]) * (s.moves[at] ? 0.01 : 0.002);   // one a mover has keeps up with it: smoothed as for a hand, a fast LFO is lost
     s.waits[at] += (s.waitsTo[at] - s.waits[at]) * 0.001;
     if (g < 1e-6) continue;
     const d = s.waits[at];
@@ -792,7 +800,7 @@ function sent(s, b, before, i, into) {
 
 function setup(lab, rate) {
   return { lab, rate, clock: lab.clock(), power: 0, volume: 0.8, movers: [0, 0], places: new Float32Array(4 + 24).fill(1), levels: new Float32Array(5), hears: { input: 0, source: 0, output: 0 }, ears: { input: hearing(rate), source: hearing(rate), output: hearing(rate) }, gate: new Float32Array(4).fill(1), gateTo: new Float32Array(4),
-    gains: new Float32Array(16), wanted: new Float32Array(16), open: new Uint8Array(16), sends: new Float32Array(16), push: new Float32Array(28), out: stereo(), heard: stereo(), into: stereo(), quiet: 0, at: 0, note: 1, up: 0, strike: 0, isHeld: false, holds: Math.exp(-1 / (0.45 * rate)), lets: Math.exp(-1 / (0.09 * rate)), waits: new Float32Array(20), waitsTo: new Float32Array(20),
+    gains: new Float32Array(16), wanted: new Float32Array(16), open: new Uint8Array(16), moves: new Uint8Array(16), sends: new Float32Array(16), push: new Float32Array(28), out: stereo(), heard: stereo(), into: stereo(), quiet: 0, at: 0, note: 1, up: 0, strike: 0, isHeld: false, holds: Math.exp(-1 / (0.45 * rate)), lets: Math.exp(-1 / (0.09 * rate)), waits: new Float32Array(20), waitsTo: new Float32Array(20),
     slots: SLOTS.map(() => ({ part: null, box: null, fade: 0, v: [0, 0, 0, 0], pushes: [0, 0, 0, 0], sw: 0, was: false, awake: 10, sound: stereo(), left: new Float32Array(1024), right: new Float32Array(1024), offL: 0, offR: 0 })) };
 }
 
@@ -803,14 +811,14 @@ function process(s, c, input, output, n) {
 
   // The matrix. Sound into a way in is a send. Movement into one opens and closes it. Anything into a dial pushes it.
   const from = COLS.map(one => Math.round(c[one])), to = ROWS.map(one => Math.round(c[one]));
-  wanted.fill(0); s.open.fill(0); push.fill(0); s.gateTo.fill(1);
+  wanted.fill(0); s.open.fill(0); s.moves.fill(0); push.fill(0); s.gateTo.fill(1);
   const rests = k => partIn(4 + k, c[IDS[4 + k].part]).rests;
   for (let row = 0; row < 4; row++) for (let col = 0; col < 4; col++) {
     // Its small knob: a mover opens or closes the send from where its knob is set. One that is moved counts as open all the time, even while it is shut, or the
     // paths kept in step with it would shift each time it came and went.
     const amt = c[SEND_AMTS[row][col]], who = amt ? Math.round(c[SEND_BYS[row][col]]) : 0, a = from[col], b = to[row];
     const k = s.sends[4 * row + col] = who ? unit(c[SENDS[row][col]] + amt * movers[who - 1]) : c[SENDS[row][col]];
-    if (b < 4 && a < 4 && (who || k > 0)) s.open[4 * b + a] = 1;
+    if (b < 4 && a < 4 && (who || k > 0)) { s.open[4 * b + a] = 1; if (who) s.moves[4 * b + a] = 1; }
     if (k <= 0) continue;
     if (b < 4) { if (a < 4) wanted[4 * b + a] += loudness(k); else { const m = movers[a - 4]; s.gateTo[b] *= 1 - k * (1 - (rests(a - 4) ? m : 0.5 + 0.5 * m)); } }
     else push[b] += k * (a < 4 ? s.levels[a] : movers[a - 4]);
