@@ -72,7 +72,7 @@
   .rk-row { display: grid; grid-template-columns: 1fr 286px; gap: 14px; flex: 1; }
   .rk-racks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .rk-rack b { line-height: 28px; }
-  .rk-rack { position: relative; overflow: hidden; height: 56px; text-align: left; line-height: 21px; font-size: 19px; display: flex; align-items: center; gap: 10px; }
+  .rk-rack { position: relative; overflow: hidden; height: 76px; text-align: left; line-height: 21px; font-size: 19px; display: flex; align-items: center; gap: 10px; }
   .rk-rack b { font-size: 24px; } .rk-rack span { white-space: normal; font-weight: 500; }
   .rk-init { position: relative; overflow: hidden; }
   .rk-rack::after, .rk-init::after { content: ""; position: absolute; inset: 0; background: rgba(255,181,58,0.6); transform: scaleX(0); transform-origin: left; }
@@ -312,7 +312,9 @@ const targets = [{ id: "out_in", section: "Output", carries: "sound" }, ...[1, 2
 const home = targets.slice(0, 4).map(t => t.id);
 const spec = { sources, targets, columns: FOUR.map(k => "from_" + k), rows: home, starts: { col1_row1: 0.5 } };
 const movers = [4, 5].map(slot => ({ id: "from_" + slot, get name() { return called(slot); }, colour: ["lfo", "envelope"][slot - 4], get rests() { return !!now(slot).rests; } }));
-const smallSpec = { movers, moved: targets.slice(4).map(t => t.id) };
+// Each knob of the matrix has a small knob too, so a mover can open and close a send. They come after the dials', so nothing before them changes place.
+const sends = FOUR.flatMap(row => FOUR.map(col => `col${col + 1}_row${row + 1}`)), isSend = one => sends.includes(one);
+const smallSpec = { movers, moved: [...targets.slice(4).map(t => t.id), ...sends] };
 // The controllers are in HANDS, further down.
 c = Lab.controls([
   { id: "power", name: "Sound", kind: "toggle", help: "Switches the whole rack on and off" },
@@ -338,21 +340,24 @@ at("fineButton").append(Lab.fineButton(c.fine).el);
 const meter = Lab.output(); at("output").append(meter.el);
 
 let said = "", saidAt = -1e9, live = null;
-const say = text => { said = text.startsWith("Press an Out first") ? "Press Out on a mover first, then turn this small knob" : text; saidAt = performance.now(); if (!live) draw(); };
+const say = text => { said = text.startsWith("Press an Out first") ? "Press Out on a mover first, then turn this small knob" : text.replace("beside a dial", "beside a dial or a matrix knob"); saidAt = performance.now(); if (!live) draw(); };
 const surface = {};
 SLOTS.forEach((kind, k) => PARTS[kind].forEach((p, n) => { surface[p.name] = { source: "#d0ae6c", effect: "#8a5a34", mover: "#4a4f58" }[kind]; for (let i = 1; i < 4; i++) surface[`${p.name} ${i}`] = surface[p.name]; }));
 surface.Output = "#b4b6b8";
 
 // The matrix, with the black pointer knob.
 const plain = Vintage.matrix; Vintage.matrix = (sends, options) => plain(sends, { ...options, kind: "pointer" });
-const grid = Vintage.patchGrid(c, at("grid"), { ...spec, surface, cell: 112, size: 74, neon: 104, display: at("flow"), say, pick: e => e.target.closest?.("[data-source]")?.dataset.source ?? null,
+const grid = Vintage.patchGrid(c, at("grid"), { ...spec, also: sends.flatMap(one => [one + "_amt", one + "_by"]), surface, cell: 112, size: 74, neon: 104, display: at("flow"), say, pick: e => e.target.closest?.("[data-source]")?.dataset.source ?? null,
   direct: one => small.moves(one), changed: () => { if (grid.asking()) small.stop(); draw(); } });
 Vintage.matrix = plain;
-const small = Vintage.smallKnobs(c, { ...smallSpec, say, name: one => `${targets.find(t => t.id === one).section} ${c[one].name}`, through: one => grid.reaches(one), changed: () => { grid.refresh(); draw(); } });
+// What a crossing joins now: "Voice into Wash".
+const ends = one => [sources[c[`col${one[3]}_source`].getScaledValue()], targets[c[`row${one[8]}_target`].getScaledValue()]];
+const joins = one => { const [from, to] = ends(one); return `${from.section} into ${to.section}${to.carries ? "" : " " + c[to.id].name}`; };
+const small = Vintage.smallKnobs(c, { ...smallSpec, say, name: one => isSend(one) ? joins(one) : `${targets.find(t => t.id === one).section} ${c[one].name}`, through: one => grid.reaches(one), changed: () => { grid.refresh(); draw(); } });
 at("resets").append(grid.resets.el);
 
 const SOUND_LIT = ["rgba(255,130,30,0.45)", "#ff8a1f", "#fff0d2"], MOVES_LIT = ["rgba(40,170,235,0.45)", "#2aa7e0", "#c9f4ff"], DIAL_LIT = ["transparent", "#f0e2c0", "#fffaf0"];
-const hands = {};
+const hands = {}, slotsOf = {};   // slotsOf: the lit slot round each of the matrix's knobs
 // The slot round a knob: lit as far as it is turned, and in blue from there to where it has been moved.
 function ring(state, box, r, glow) {
   const over = document.createElement("canvas"), g = over.getContext("2d"), mid = box / 2, wide = r / 7.4;
@@ -376,9 +381,16 @@ function ring(state, box, r, glow) {
 at("grid").querySelectorAll(".v-cross").forEach(cross => {
   const slot = ring(c[cross.dataset.param], 100, 43, () => cross.classList.contains("v-move") ? MOVES_LIT : SOUND_LIT);
   Object.assign(slot.el.style, { width: "100px", height: "100px", left: "50%", top: "50%", transform: "translate(-50%, -50%)" });
-  cross.append(slot.el);
+  cross.append(slot.el); slotsOf[cross.dataset.param] = slot;
+  small.beside(cross, cross.dataset.param, 74, 112, { x: 107, y: 107, half: 17 });   // in the corner between four knobs, clear of all of them
   new MutationObserver(slot.show).observe(cross, { attributes: true, attributeFilter: ["class"] });
 });
+// A crossing that changes from sound to movement, or back, starts again from 0 (patch-grid.js), and so does its small knob: or it would open what was just shut.
+const passing = () => sends.map(one => ends(one).every(end => end.carries === "sound"));
+let passed = passing();
+for (const k of FOUR) for (const one of [`col${k + 1}_source`, `row${k + 1}_target`]) c[one].valueChangedEvent.addListener(() => { const was = passed; passed = passing(); if (!busy) sends.forEach((send, i) => { if (was[i] !== passed[i]) letGoOfSend(send); }); small.light(); });
+const letGoOfSend = one => { c[one + "_amt"].setScaledValue(0); c[one + "_by"].setScaledValue(0); };
+for (const one of sends) c[one + "_amt"].valueChangedEvent.addListener(() => { if (!small.moves(one)) slotsOf[one].to(null); });
 
 const BIG = 92;
 function pot(one, hasSmall) {
@@ -474,7 +486,7 @@ function swap(slot, n) {
   for (const one of [id(slot, "sw"), id(slot, "sync")]) c[one]?.setNormalisedValue(back?.[one] ?? 0);
   // A matrix row on one of its dials goes back to where it started, turned down.
   let let_go = 0;
-  FOUR.forEach(row => { if (targets[c[`row${row + 1}_target`].getScaledValue()].id.startsWith(`s${slot + 1}_d`)) { FOUR.forEach(col => c[`col${col + 1}_row${row + 1}`].setNormalisedValue(0)); c[`row${row + 1}_target`].reset(); let_go++; } });
+  FOUR.forEach(row => { if (targets[c[`row${row + 1}_target`].getScaledValue()].id.startsWith(`s${slot + 1}_d`)) { FOUR.forEach(col => { c[`col${col + 1}_row${row + 1}`].setNormalisedValue(0); letGoOfSend(`col${col + 1}_row${row + 1}`); }); c[`row${row + 1}_target`].reset(); let_go++; } });
   busy = false;
   refresh();
   say(`${part.name} is in slot ${slot + 1}${let_go ? ". The matrix row that moved the old part is unplugged" : ""}`);
@@ -710,12 +722,13 @@ function draw() {
   // Every send that is turned up: over the top going on, underneath coming back.
   const sent = {}, blue = new Set(), turned = {};
   FOUR.forEach(col => FOUR.forEach(row => {
-    const amount = c[`col${col + 1}_row${row + 1}`].getScaledValue(); if (amount < 0.005) return;
+    const one = `col${col + 1}_row${row + 1}`, isMoved = small.moves(one), amount = isMoved && live?.sends ? live.sends[4 * row + col] : c[one].getScaledValue(); if (amount < 0.005 && !isMoved) return;
     const from = c[`col${col + 1}_source`].getScaledValue(), to = c[`row${row + 1}_target`].getScaledValue();
     if (from < 4 && to < 4) sent[from + ">" + (to || 4)] = Math.max(amount, sent[from + ">" + (to || 4)] ?? 0);
     else blue.add(from + ">" + (to < 4 ? to || 4 : Math.floor((to - 4) / 4)));
+    if (isMoved) blue.add(3 + small.by(one) + ">" + (to < 4 ? to || 4 : Math.floor((to - 4) / 4)));
   }));
-  for (const one of smallSpec.moved) if (small.moves(one)) blue.add(3 + small.by(one) + ">" + (Number(one[1]) - 1));
+  for (const one of smallSpec.moved) if (!isSend(one) && small.moves(one)) blue.add(3 + small.by(one) + ">" + (Number(one[1]) - 1));
   const spotOf = k => k < 4 ? spots[k] : feet[k - 4];
   for (const [path, amount] of Object.entries(sent)) {
     const [a, b] = path.split(">").map(Number), [x1, y] = spots[a], [x2] = spots[b], far = b - a, bright = 0.35 + 0.65 * (sounds[a] ?? 0);
@@ -740,7 +753,7 @@ function draw() {
   };
   FOUR.forEach(k => node(spots[k], called(k), sounds[k], now(k).id === "empty" ? "#5d574a" : "#ff9a3c", 76)); node(spots[4], "Output", sounds[4], "#e9dcc0", 76);
   [4, 5].forEach(k => node(feet[k - 4], called(k), now(k).rests ? unit(mv[k - 4]) : 0.5 + 0.5 * mv[k - 4], "#5fd0ea", 68));
-  const asking = waiting() || grid?.asking?.().replace("click what it should move", "touch or click where it should go") || small?.asking?.(), silent = c.col1_row1 && !Object.keys(sent).some(p => p.endsWith(">4"));
+  const asking = waiting() || grid?.asking?.().replace("click what it should move", "touch or click where it should go") || small?.asking?.().replace(/(\d+) dials/, "$1 things"), silent = c.col1_row1 && !Object.keys(sent).some(p => p.endsWith(">4"));
   const line = asking || (performance.now() - saidAt < 4500 ? said : !c.power.isOn() ? "Press Sound to hear it" : silent ? "Nothing is sent to the output. Turn up a knob on the matrix's top row" : now(0).struck && live && !now(4).plays && !now(5).plays && live.levels[0] < 0.01 ? "Voice waits for a note. Press Strike, or put Melody in box 5 or 6" : live?.unheard ? "Put Input in the source slot to hear what is coming in" : "");
   g.font = "600 34" + LINE; g.fillStyle = asking ? "#ffb53a" : "#d9ccb0"; g.fillText(line, 686, 472);
 }
@@ -758,7 +771,7 @@ Lab.fit(at("panel"), 30, 60);
 <script type="text/sound" id="sound">
 const ceiling = x => { const a = Math.abs(x); return a <= 0.7 ? x : Math.sign(x) * (0.7 + 0.28 * Math.tanh((a - 0.7) / 0.28)); };
 const loudness = v => 1.5 * v * v, SOUNDS = [0, 1, 2, 3];
-const SENDS = SOUNDS.map(row => SOUNDS.map(col => `col${col + 1}_row${row + 1}`)), COLS = SOUNDS.map(k => `col${k + 1}_source`), ROWS = SOUNDS.map(k => `row${k + 1}_target`);
+const SENDS = SOUNDS.map(row => SOUNDS.map(col => `col${col + 1}_row${row + 1}`)), SEND_AMTS = SENDS.map(row => row.map(one => one + "_amt")), SEND_BYS = SENDS.map(row => row.map(one => one + "_by")), COLS = SOUNDS.map(k => `col${k + 1}_source`), ROWS = SOUNDS.map(k => `row${k + 1}_target`);
 const IDS = SLOTS.map((_, s) => ({ part: `s${s + 1}_part`, sw: `s${s + 1}_sw`, seed: `s${s + 1}_seed`, sync: `s${s + 1}_sync`, hit: `s${s + 1}_hit`, d: [1, 2, 3, 4].map(k => ({ id: `s${s + 1}_d${k}`, amt: `s${s + 1}_d${k}_amt`, by: `s${s + 1}_d${k}_by` })) }));
 
 // Everything sent to one place (row b, whose sounds from slots before `before` are this block's), at sample i. A path that got here early waits for the
@@ -779,7 +792,7 @@ function sent(s, b, before, i, into) {
 
 function setup(lab, rate) {
   return { lab, rate, clock: lab.clock(), power: 0, volume: 0.8, movers: [0, 0], places: new Float32Array(4 + 24).fill(1), levels: new Float32Array(5), hears: { input: 0, source: 0, output: 0 }, ears: { input: hearing(rate), source: hearing(rate), output: hearing(rate) }, gate: new Float32Array(4).fill(1), gateTo: new Float32Array(4),
-    gains: new Float32Array(16), wanted: new Float32Array(16), push: new Float32Array(28), out: stereo(), heard: stereo(), into: stereo(), quiet: 0, at: 0, note: 1, up: 0, strike: 0, isHeld: false, holds: Math.exp(-1 / (0.45 * rate)), lets: Math.exp(-1 / (0.09 * rate)), waits: new Float32Array(20), waitsTo: new Float32Array(20),
+    gains: new Float32Array(16), wanted: new Float32Array(16), open: new Uint8Array(16), sends: new Float32Array(16), push: new Float32Array(28), out: stereo(), heard: stereo(), into: stereo(), quiet: 0, at: 0, note: 1, up: 0, strike: 0, isHeld: false, holds: Math.exp(-1 / (0.45 * rate)), lets: Math.exp(-1 / (0.09 * rate)), waits: new Float32Array(20), waitsTo: new Float32Array(20),
     slots: SLOTS.map(() => ({ part: null, box: null, fade: 0, v: [0, 0, 0, 0], pushes: [0, 0, 0, 0], sw: 0, was: false, awake: 10, sound: stereo(), left: new Float32Array(1024), right: new Float32Array(1024), offL: 0, offR: 0 })) };
 }
 
@@ -790,10 +803,14 @@ function process(s, c, input, output, n) {
 
   // The matrix. Sound into a way in is a send. Movement into one opens and closes it. Anything into a dial pushes it.
   const from = COLS.map(one => Math.round(c[one])), to = ROWS.map(one => Math.round(c[one]));
-  wanted.fill(0); push.fill(0); s.gateTo.fill(1);
+  wanted.fill(0); s.open.fill(0); push.fill(0); s.gateTo.fill(1);
   const rests = k => partIn(4 + k, c[IDS[4 + k].part]).rests;
   for (let row = 0; row < 4; row++) for (let col = 0; col < 4; col++) {
-    const k = c[SENDS[row][col]], a = from[col], b = to[row];
+    // Its small knob: a mover opens or closes the send from where its knob is set. One that is moved counts as open all the time, even while it is shut, or the
+    // paths kept in step with it would shift each time it came and went.
+    const amt = c[SEND_AMTS[row][col]], who = amt ? Math.round(c[SEND_BYS[row][col]]) : 0, a = from[col], b = to[row];
+    const k = s.sends[4 * row + col] = who ? unit(c[SENDS[row][col]] + amt * movers[who - 1]) : c[SENDS[row][col]];
+    if (b < 4 && a < 4 && (who || k > 0)) s.open[4 * b + a] = 1;
     if (k <= 0) continue;
     if (b < 4) { if (a < 4) wanted[4 * b + a] += loudness(k); else { const m = movers[a - 4]; s.gateTo[b] *= 1 - k * (1 - (rests(a - 4) ? m : 0.5 + 0.5 * m)); } }
     else push[b] += k * (a < 4 ? s.levels[a] : movers[a - 4]);
@@ -804,8 +821,8 @@ function process(s, c, input, output, n) {
   const reached = [0, 0, 0, 0];
   for (const b of [1, 2, 3, 0]) {
     const before = b || 4; let latest = 0;
-    for (let a = 0; a < before; a++) if (wanted[4 * b + a] > 0) latest = Math.max(latest, reached[a]);
-    for (let a = 0; a < before; a++) s.waitsTo[4 * b + a] = wanted[4 * b + a] > 0 ? latest - reached[a] : 0;
+    for (let a = 0; a < before; a++) if (s.open[4 * b + a]) latest = Math.max(latest, reached[a]);
+    for (let a = 0; a < before; a++) s.waitsTo[4 * b + a] = s.open[4 * b + a] ? latest - reached[a] : 0;
     if (b) reached[b] = latest + (slots[b].part?.late ?? 0);
   }
 
@@ -821,7 +838,7 @@ function process(s, c, input, output, n) {
     // A part that nothing listens to sleeps after ten seconds, so an unplugged slot costs nothing.
     const player = q === 0 ? slots.slice(4).find(m => m.part?.plays) : null, notes = player?.box.notes, isPlayed = player && slot.part.pitched;
     if (isPlayed) { for (const e of notes) { s.isHeld = e.isOn; if (e.isOn) { s.up = e.up; s.strike = 0.6 + 0.4 * e.force; } } slot.v[0] *= Math.pow(2, s.up / 12); }
-    let used = pressed || from.some((a, col) => a === q && SENDS.some(row => c[row[col]] > 0));
+    let used = pressed || from.some((a, col) => a === q && SENDS.some((row, r) => c[row[col]] > 0 || (c[SEND_AMTS[r][col]] && c[SEND_BYS[r][col]])));
     slot.awake = used ? 10 : Math.max(0, slot.awake - time);
     const x = s.into;
     for (let i = 0; i < n; i++) {
@@ -868,7 +885,7 @@ function process(s, c, input, output, n) {
   s.levels[4] = Math.max(unit(1 + 20 * Math.log10(top + 1e-6) / 42), s.levels[4] - 0.01);
   s.hears.output = s.ears.output(s.heard, n);
   s.quiet = coming > 0.003 ? 2 : Math.max(0, s.quiet - time);
-  s.lab.show("rack", { levels: s.levels, movers, places: s.places, unheard: s.quiet > 0 && partIn(0, c.s1_part).id !== "input", turned: from.map(a => a < 4 ? s.levels[a] : movers[a - 4]) });
+  s.lab.show("rack", { levels: s.levels, movers, sends: s.sends, places: s.places, unheard: s.quiet > 0 && partIn(0, c.s1_part).id !== "input", turned: from.map(a => a < 4 ? s.levels[a] : movers[a - 4]) });
 }
 </script>
 <script>
@@ -884,6 +901,7 @@ sketchSound = Lab.sketch(c, (shown, peak) => {
   outLamp(live.levels[4]);
   grid.show({ turned: live.turned, places: live.places, silent: false });
   small.show(live.movers);
+  sends.forEach((one, k) => { if (small.moves(one)) slotsOf[one].to(live.sends[k]); });
   draw();
 }, { test: ["riff", "drums", "voice"] });
 // A test sound, a file or the microphone switches the rack on too.
