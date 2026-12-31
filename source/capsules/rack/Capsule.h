@@ -1,22 +1,24 @@
 #pragma once
 
+#include "Changes.h"
 #include "Parameters.h"
 #include "Rack.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
 #include <cmath>
-#include <optional>
 #include <random>
+#include <cstdint>
 #include <span>
+#include <vector>
 
-// Rack: a small instrument to build and play. So far it is Gareth's start patch: a plucked voice played by a riff, into Wash, Whalesong and
-// Echo, with an envelope, all wired through a 4 x 4 matrix and small knobs, in time with the host. The sound is Rack.h.
+// Rack: a small instrument to build and play. One source, three effects and two movers, each picked from several, wired through a 4 x 4 matrix and small
+// knobs, in time with the host. The sound is Rack.h. It opens on Gareth's start patch.
 namespace capsule
 {
 // The editor's size: the page is drawn at this size.
 inline constexpr int editorWidth = 1400;
-inline constexpr int editorHeight = 820;
+inline constexpr int editorHeight = 900;
 
 using Settings = Controls;
 
@@ -25,7 +27,7 @@ class Capsule
 public:
     static constexpr double tailSeconds = 60.0;
     // The red buttons are held, not set.
-    static constexpr std::array notSaved { param::strike.id, param::hold.id, param::dice.id, param::fire.id };
+    static constexpr std::array notSaved { param::buttons[0].id, param::buttons[1].id, param::buttons[2].id, param::buttons[3].id, param::buttons[4].id, param::buttons[5].id };
 
     template <typename Get>
     static Settings read (Get&& get) noexcept
@@ -42,7 +44,9 @@ public:
                 s.amount[q][k] = static_cast<double> (get (param::amounts[i]));
                 s.by[q][k] = step (param::movedBy[i]);
             }
+            s.part[q] = step (param::parts[q]);
             s.way[q] = step (param::switches[q]);
+            s.held[q] = get (param::buttons[q]) >= 0.5f;
         }
         for (std::size_t row = 0; row < param::lines; ++row)
         {
@@ -51,41 +55,80 @@ public:
             s.source[row] = step (param::sources[row]);
             s.target[row] = step (param::targets[row]);
         }
-        const auto on = [&] (const auto& p) { return get (p) >= 0.5f; };
-        s.held = { on (param::strike), on (param::hold), false, false, on (param::dice), on (param::fire) };
-        s.riff = static_cast<std::uint32_t> (std::max (0L, std::lround (get (param::riff))));
+        for (std::size_t m = 0; m < param::riffs.size(); ++m)
+        {
+            s.inTime[4 + m] = step (param::timings[m]) == 1;
+            s.riff[4 + m] = static_cast<std::uint32_t> (std::max (0L, std::lround (get (param::riffs[m]))));
+        }
         return s;
     }
 
     void prepare (double sampleRate, const Settings& settings)
     {
         rack.prepare (sampleRate);
+        changes.start (settings);
         thrower = rumination::hooks::Thrower { std::random_device {}() };
-        diceHeld = settings.held[4];
-        thrown.reset();
+        wasHeld = settings.held;
+        asked = given = settings;
     }
 
-    void setHostTime (const engine::HostTime& given) noexcept { rack.time (given); }
+    void setHostTime (const engine::HostTime& at) noexcept { rack.time (at); }
 
     void process (float* left, float* right, int samples, const Settings& settings) noexcept
     {
-        rack.process (left, right, samples, settings);
-        if (settings.held[4] && ! diceHeld)
-            thrown = static_cast<float> (thrower.next());
-        diceHeld = settings.held[4];
+        asked = settings;
+        given = changes.settle (settings);
+        // Dice: another riff.
+        for (const std::size_t q : { 4u, 5u })
+            if (given.held[q] && ! wasHeld[q] && specOf (q, given.part[q]).plays)
+                given.riff[q] = thrower.next();
+        wasHeld = given.held;
+        rack.process (left, right, samples, given);
         show();
     }
 
-    // Dice: another riff.
+    // The controls that had to move with another.
     template <typename Out>
     void takeMoves (Out&& out) noexcept
     {
-        if (thrown)
-            out (param::riff, *thrown);
-        thrown.reset();
+        const auto number = [&] (const auto& p, double is, double was) {
+            if (is < was || was < is)
+                out (p, static_cast<float> (is));
+        };
+        const auto step = [&] (const auto& p, int is, int was) {
+            if (is != was)
+                out (p, static_cast<float> (is));
+        };
+        for (std::size_t q = 0; q < param::boxes; ++q)
+        {
+            for (std::size_t k = 0; k < param::dialsInBox; ++k)
+            {
+                const auto i = q * param::dialsInBox + k;
+                number (param::dials[i], given.dial[q][k], asked.dial[q][k]);
+                number (param::amounts[i], given.amount[q][k], asked.amount[q][k]);
+                step (param::movedBy[i], given.by[q][k], asked.by[q][k]);
+            }
+            step (param::switches[q], given.way[q], asked.way[q]);
+        }
+        for (std::size_t row = 0; row < param::lines; ++row)
+        {
+            for (std::size_t col = 0; col < param::lines; ++col)
+                number (param::sends[row * param::lines + col], given.send[row][col], asked.send[row][col]);
+            step (param::targets[row], given.target[row], asked.target[row]);
+        }
+        for (std::size_t m = 0; m < param::riffs.size(); ++m)
+        {
+            step (param::timings[m], given.inTime[4 + m] ? 1 : 0, asked.inTime[4 + m] ? 1 : 0);
+            number (param::riffs[m], given.riff[4 + m], asked.riff[4 + m]);
+        }
+        asked = given;
     }
 
-    // What the page shows: how loud the four sounds and the output are, the two movers, and what goes into boxes 2 to 4; where each dial has been moved to; and
+    // Nothing of its own is saved: this is how it hears that a project has opened, and brought every setting with it.
+    void saveData (std::vector<std::uint8_t>&) const {}
+    void loadData (std::span<const std::uint8_t>) noexcept { changes.loaded(); }
+
+    // What the page shows: how loud the four sounds and the output are, the two movers (-1 to 1), and what goes into boxes 2 to 4; where each dial has been moved to; and
     // whether the host plays, and its tempo.
     template <typename Out>
     void live (Out&& send) const
@@ -125,9 +168,10 @@ private:
     }
 
     Rack rack;
+    Changes changes;
+    Settings asked, given;
     rumination::hooks::Thrower thrower { 1 };
-    std::optional<float> thrown;
-    bool diceHeld = false;
+    std::array<bool, param::boxes> wasHeld {};
     std::array<std::atomic<float>, 10> lamps {};
     std::array<std::atomic<float>, 24> places {};
     std::array<std::atomic<float>, 2> song {};

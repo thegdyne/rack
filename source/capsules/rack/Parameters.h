@@ -12,8 +12,6 @@ namespace capsule::param
 {
 inline constexpr std::size_t boxes = 6, dialsInBox = 4, lines = 4;
 
-inline constexpr params::FloatParameter volume { "volume", "Volume", 0.0f, 1.0f, 0.8f, 1.0f, "", 1 };
-
 // 0 to 1, each. What it means is the part's (Rack.h).
 #define RACK_BOX(n, one, two, three, four) \
     params::FloatParameter { "s" #n "_d1", "Box " #n " dial 1", 0.0f, 1.0f, one, 1.0f, "", 1 }, params::FloatParameter { "s" #n "_d2", "Box " #n " dial 2", 0.0f, 1.0f, two, 1.0f, "", 1 }, \
@@ -59,46 +57,56 @@ inline constexpr std::array<params::SteppedParameter, lines> targets { RACK_TARG
 #undef RACK_TARGET
 #undef RACK_DIALS
 
+// What is in each box, in the page's order, so a saved rack can be read. Add new ones at the end.
+inline constexpr std::array<params::SteppedParameter, boxes> parts {
+    params::SteppedParameter { "s1_part", "Box 1 part", { "Complex", "Tones", "Voice", "Input" }, 4, 2, 1 },
+#define RACK_EFFECT(n, start) params::SteppedParameter { "s" #n "_part", "Box " #n " part", { "Wash", "Spring", "Whalesong", "Grains", "Echo", "Heat", "Empty" }, 7, start, 1 }
+    RACK_EFFECT (2, 0), RACK_EFFECT (3, 2), RACK_EFFECT (4, 4),
+#undef RACK_EFFECT
+#define RACK_MOVER(n, start) params::SteppedParameter { "s" #n "_part", "Box " #n " part", { "LFO", "Envelope", "Drift", "Follower", "Melody" }, 5, start, 1 }
+    RACK_MOVER (5, 4), RACK_MOVER (6, 1)
+#undef RACK_MOVER
+};
+
+// The movers' other switch, for an LFO.
+inline constexpr std::array<params::SteppedParameter, 2> timings {
+    params::SteppedParameter { "s5_sync", "Box 5 timing", { "Free", "In time" }, 2, 0, 1 }, params::SteppedParameter { "s6_sync", "Box 6 timing", { "Free", "In time" }, 2, 0, 1 }
+};
+
 // Each box's switch, as many of its places as the part has. Box 1 starts on Pluck.
 #define RACK_SWITCH(n, start) params::SteppedParameter { "s" #n "_sw", "Box " #n " switch", { "1", "2", "3", "4", "5", "6", "7", "8" }, 8, start, 1 }
 inline constexpr std::array<params::SteppedParameter, boxes> switches { RACK_SWITCH (1, 4), RACK_SWITCH (2, 0), RACK_SWITCH (3, 0), RACK_SWITCH (4, 0), RACK_SWITCH (5, 0), RACK_SWITCH (6, 0) };
 #undef RACK_SWITCH
 
 // Melody's riff is a number. 247 is the test riff.
-inline constexpr params::FloatParameter riff { "s5_seed", "Box 5 riff", 0.0f, 1048575.0f, 247.0f, 1.0f, "", 1 };
+inline constexpr std::array<params::FloatParameter, 2> riffs {
+    params::FloatParameter { "s5_seed", "Box 5 riff", 0.0f, 1048575.0f, 247.0f, 1.0f, "", 1 }, params::FloatParameter { "s6_seed", "Box 6 riff", 0.0f, 1048575.0f, 247.0f, 1.0f, "", 1 }
+};
 
-// The red buttons, on while they are held: Strike, Hold, Dice and Fire.
-inline constexpr params::BoolParameter strike { "s1_hit", "Box 1 button", false, 1 };
-inline constexpr params::BoolParameter hold { "s2_hit", "Box 2 button", false, 1 };
-inline constexpr params::BoolParameter dice { "s5_hit", "Box 5 button", false, 1 };
-inline constexpr params::BoolParameter fire { "s6_hit", "Box 6 button", false, 1 };
+// The red buttons, on while they are held: Strike, Hold, Crash, Fire or Dice, as the part has it.
+#define RACK_HIT(n) params::BoolParameter { "s" #n "_hit", "Box " #n " button", false, 1 }
+inline constexpr std::array<params::BoolParameter, boxes> buttons { RACK_HIT (1), RACK_HIT (2), RACK_HIT (3), RACK_HIT (4), RACK_HIT (5), RACK_HIT (6) };
+#undef RACK_HIT
 
 // Host parameter order: floats, then stepped, then bools.
-inline constexpr auto floats = [] {
-    std::array<const params::FloatParameter*, 2 + dials.size() + amounts.size() + sends.size()> all {};
+namespace detail
+{
+template <typename Parameter, std::size_t... sizes>
+constexpr auto joined (const std::array<Parameter, sizes>&... lists)
+{
+    std::array<const Parameter*, (sizes + ...)> all {};
     std::size_t at = 0;
-    all[at++] = &volume;
-    for (std::size_t i = 0; i < dials.size(); ++i)
-        all[at++] = &dials[i];
-    for (std::size_t i = 0; i < amounts.size(); ++i)
-        all[at++] = &amounts[i];
-    for (std::size_t i = 0; i < sends.size(); ++i)
-        all[at++] = &sends[i];
-    all[at++] = &riff;
+    const auto add = [&] (const auto& list) {
+        for (const auto& p : list)
+            all[at++] = &p;
+    };
+    (add (lists), ...);
     return all;
-}();
-inline constexpr auto stepped = [] {
-    std::array<const params::SteppedParameter*, movedBy.size() + sources.size() + targets.size() + switches.size()> all {};
-    std::size_t at = 0;
-    for (std::size_t i = 0; i < switches.size(); ++i)
-        all[at++] = &switches[i];
-    for (std::size_t i = 0; i < sources.size(); ++i)
-        all[at++] = &sources[i];
-    for (std::size_t i = 0; i < targets.size(); ++i)
-        all[at++] = &targets[i];
-    for (std::size_t i = 0; i < movedBy.size(); ++i)
-        all[at++] = &movedBy[i];
-    return all;
-}();
-inline constexpr std::array bools { &strike, &hold, &dice, &fire };
+}
+}
+inline constexpr std::array<params::FloatParameter, 1> master { params::FloatParameter { "volume", "Volume", 0.0f, 1.0f, 0.8f, 1.0f, "", 1 } };
+inline constexpr const auto& volume = master[0];
+inline constexpr auto floats = detail::joined (master, dials, amounts, sends, riffs);
+inline constexpr auto stepped = detail::joined (parts, switches, timings, sources, targets, movedBy);
+inline constexpr auto bools = detail::joined (buttons);
 }

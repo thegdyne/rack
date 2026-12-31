@@ -111,6 +111,17 @@
     {"id": "s1_hit", "name": "Box 1 button", "kind": "toggle", "cc": null, "source": "assigned", "reaction": "momentary"},
     {"id": "s2_hit", "name": "Box 2 button", "kind": "toggle", "cc": null, "source": "assigned", "reaction": "momentary"},
     {"id": "s5_hit", "name": "Box 5 button", "kind": "toggle", "cc": null, "source": "assigned", "reaction": "momentary"},
-    {"id": "s6_hit", "name": "Box 6 button", "kind": "toggle", "cc": null, "source": "assigned", "reaction": "momentary"}
+    {"id": "s6_hit", "name": "Box 6 button", "kind": "toggle", "cc": null, "source": "assigned", "reaction": "momentary"},
+    {"id": "s1_part", "name": "Box 1 part", "kind": "choice", "cc": null, "source": "assigned", "options": ["Complex", "Tones", "Voice", "Input"]},
+    {"id": "s2_part", "name": "Box 2 part", "kind": "choice", "cc": null, "source": "assigned", "options": ["Wash", "Spring", "Whalesong", "Grains", "Echo", "Heat", "Empty"]},
+    {"id": "s3_part", "name": "Box 3 part", "kind": "choice", "cc": null, "source": "assigned", "options": ["Wash", "Spring", "Whalesong", "Grains", "Echo", "Heat", "Empty"]},
+    {"id": "s4_part", "name": "Box 4 part", "kind": "choice", "cc": null, "source": "assigned", "options": ["Wash", "Spring", "Whalesong", "Grains", "Echo", "Heat", "Empty"]},
+    {"id": "s5_part", "name": "Box 5 part", "kind": "choice", "cc": null, "source": "assigned", "options": ["LFO", "Envelope", "Drift", "Follower", "Melody"]},
+    {"id": "s6_part", "name": "Box 6 part", "kind": "choice", "cc": null, "source": "assigned", "options": ["LFO", "Envelope", "Drift", "Follower", "Melody"]},
+    {"id": "s5_sync", "name": "Box 5 timing", "kind": "choice", "cc": null, "source": "assigned", "options": ["Free", "In time"]},
+    {"id": "s6_sync", "name": "Box 6 timing", "kind": "choice", "cc": null, "source": "assigned", "options": ["Free", "In time"]},
+    {"id": "s6_seed", "name": "Box 6 riff", "kind": "continuous", "cc": null, "source": "assigned"},
+    {"id": "s3_hit", "name": "Box 3 button", "kind": "toggle", "cc": null, "source": "assigned", "reaction": "momentary"},
+    {"id": "s4_hit", "name": "Box 4 button", "kind": "toggle", "cc": null, "source": "assigned", "reaction": "momentary"}
   ]
 }
