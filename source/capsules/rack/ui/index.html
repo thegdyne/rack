@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rack</title>
+<script type="module" src="./plugin/plugin.js"></script>
+<style>
+@font-face{font-family:"Barlow Semi Condensed";src:url(./fonts/BarlowSemiCondensed-Medium.ttf)}
+:root{color-scheme:dark;--bg:#191713;--well:#26231d;--line:#4d473c;--ink:#f4ecd9;--soft:#bdb39e;--sound:#ff9a3c;--moves:#3fb4d6}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;user-select:none;background:var(--bg);color:var(--ink);font:17px/1.2 "Barlow Semi Condensed","Arial Narrow",Arial,sans-serif}
+main{width:1400px;height:820px;padding:14px 18px;transform-origin:0 0;display:grid;grid-template-columns:476px 1fr 476px;gap:14px}
+.side{display:grid;grid-template-rows:repeat(3,1fr);gap:12px}
+.box{background:var(--well);border:1px solid var(--line);border-radius:9px;padding:8px 12px;display:flex;flex-direction:column;justify-content:space-between}
+.head{display:flex;align-items:center;gap:10px;height:36px}
+.head h2{margin:0;font-size:25px;font-weight:500}.head h2 small{font-size:17px;color:var(--soft);margin-right:6px}
+.lamp{width:14px;height:14px;border-radius:50%;background:var(--sound);opacity:.12;flex:none}.mover .lamp{background:var(--moves)}
+button{font:inherit;color:inherit;background:#393429;border:1px solid var(--line);border-radius:6px;height:32px;padding:0 9px;cursor:pointer;position:relative;white-space:nowrap}
+button:focus-visible,.knob:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+button.on{background:var(--sound);border-color:var(--sound);color:#1d1204}.mover button.on{background:var(--moves);border-color:var(--moves)}
+.hit{margin-left:auto;width:92px;height:36px;background:#7e3520;border-color:#b45a3d}.hit.down{background:#ff7a3d;color:#1d1204}
+.ways{display:flex;gap:4px;height:32px;position:relative}.ways button{flex:1;padding:0}
+.dials{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.dial{display:flex;flex-direction:column;align-items:center;gap:3px}
+.dial>b{font-weight:500;font-size:18px;white-space:nowrap}.dial>output{font-size:17px;color:var(--soft);white-space:nowrap}
+.knob{--at:0;--size:58px;width:var(--size);height:var(--size);border-radius:50%;position:relative;cursor:ns-resize;touch-action:none;flex:none;
+  background:conic-gradient(from 225deg,var(--lit,#e9dcc0) calc(var(--at)*270deg),#4a4437 0 270deg,transparent 0)}
+.knob i,.knob u{position:absolute;inset:0;transform:rotate(calc(-135deg + var(--turn,0)*270deg))}
+.knob i::before{content:"";position:absolute;inset:7px;border-radius:50%;background:#12100c}
+.knob i::after{content:"";position:absolute;left:calc(50% - 2px);top:9px;width:4px;height:34%;border-radius:2px;background:var(--ink)}
+.knob u{opacity:0}.knob u::after{content:"";position:absolute;left:calc(50% - 3px);top:-4px;width:6px;height:12px;border-radius:3px;background:var(--moves)}
+.moved{display:grid;grid-template-columns:1fr 30px;gap:4px;align-items:center;width:104px;height:32px;position:relative}
+.moved button{height:28px;padding:0;font-size:16px;color:var(--soft)}.moved button.set{color:var(--moves);border-color:var(--moves)}
+.moved .knob{--size:30px;--lit:var(--moves);background:conic-gradient(from calc(225deg + min(var(--at),.5)*270deg),var(--lit) calc(max(var(--at) - .5,.5 - var(--at))*270deg),#4a4437 0)}
+.moved .knob i::before{inset:4px}.moved .knob i::after{top:4px;width:3px;left:calc(50% - 1.5px)}
+.moved.off{grid-template-columns:1fr}.moved.off .knob{display:none}
+.mid{display:flex;flex-direction:column;gap:12px}
+.song{font-size:21px;text-align:center;padding:10px;height:48px;border-radius:9px;background:var(--well);border:1px solid var(--line);color:var(--soft)}.song.on{color:var(--moves)}
+.grid{flex:1;display:grid;grid-template-columns:repeat(4,66px) 1fr;grid-template-rows:repeat(4,1fr) 92px;gap:4px;align-items:center;justify-items:center}
+.grid .knob{--size:54px;--lit:var(--sound)}.grid .knob.moves{--lit:var(--moves)}
+.pick{position:relative;display:grid;gap:3px;text-align:center;font-size:17px;line-height:1.05;justify-self:stretch}
+.pick span{min-height:36px;display:grid;place-items:center}.pick div{display:grid;grid-template-columns:1fr 1fr;gap:3px}.pick button{padding:0;height:30px;font-size:15px}
+.foot{flex-direction:row;align-items:center;justify-content:center;gap:26px;height:150px;flex:none}
+.foot .knob{--size:70px}.foot .dial{width:110px}
+#name{margin:0;font-size:31px;font-weight:500}
+</style>
+</head>
+<body>
+<main id="sheet"><div class="side" id="left"></div><div class="mid"><div class="song" id="song"></div><div class="box grid" id="grid"></div><div class="box foot"><h1 id="name" class="nameplate">Rack</h1><i class="lamp" id="outLamp"></i><div class="dial" id="volume"></div></div></div><div class="side" id="right"></div></main>
+<script>
+{
+const $ = id => document.getElementById(id), el = (tag, cls = "", text = "") => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
+const fit = () => { $("sheet").style.transform = `scale(${Math.min(innerWidth / 1400, innerHeight / 820)})`; }; addEventListener("resize", fit); fit();
+const say = (e, text) => { if (e.textContent !== text) e.textContent = text; }, flag = (e, cls, on) => { if (e.classList.contains(cls) !== on) e.classList.toggle(cls, on); };
+const FOUR = [0, 1, 2, 3], unit = x => Math.max(0, Math.min(1, x));
+
+// ---- What the dials say: the same words as Rack's page.
+const times = (low, high) => x => low * Math.pow(high / low, x), percent = v => Math.round(100 * v) + "%", either = x => { const n = Math.round(200 * x - 100); return (n > 0 ? "+" : "") + n + "%"; };
+const lasts = v => v < 0.1 ? (1000 * v).toFixed(v < 0.01 ? 1 : 0) + " ms" : v.toFixed(v < 10 ? 2 : 0) + " s";
+const hertz = v => v >= 10000 ? (v / 1000).toFixed(1) + " kHz" : v >= 1000 ? (v / 1000).toFixed(2) + " kHz" : v.toFixed(v < 10 ? 2 : 0) + " Hz";
+const noteOf = hz => { const at = 69 + 12 * Math.log2(hz / 440), near = Math.round(at), off = Math.round(100 * (at - near)); return ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"][(near % 12 + 12) % 12] + (Math.floor(near / 12) - 1) + (Math.abs(off) > 5 ? ` ${off > 0 ? "+" : ""}${off}c` : ""); };
+const shapeOf = v => { const at = 3 * v, k = Math.min(3, Math.round(at)), names = ["Low", "Band", "High", "Notch"]; return Math.abs(at - k) < 0.04 ? names[k] : names[Math.floor(at)] + "/" + names[Math.floor(at) + 1]; };
+const LENGTHS = [["1/16", 0.25], ["1/8 trip", 1 / 3], ["1/8", 0.5], ["1/4 trip", 2 / 3], ["1/8 dot", 0.75], ["1/4", 1], ["1/4 dot", 1.5], ["1/2", 2]];
+const d = (name, words = percent, def = 0.5) => ({ name, words, def });
+const time = d("Time", x => lasts(times(0.02, 2.5)(x)), 0.5986), inTime = d("Time", x => LENGTHS[Math.min(7, Math.floor(8 * x))][0], 0.6875);
+const VOICES = [["Waves", d("Detune", either, 0.53), d("Shape", percent, 0.7)], ["Filter", d("Cutoff", percent, 0.45), d("Resonance", percent, 0.35)], ["Folder", d("Fold", percent, 0.4), d("Wave", percent, 0.3)], ["FM", d("Ratio"), d("Bright", percent, 0.35)],
+  ["Pluck", d("Stretch", percent, 0.2), d("Bright")], ["Table", d("Table", percent, 0.15), d("Position", percent, 0.4)], ["Organ", d("Overtone", percent, 0.3), d("Width")], ["Chords", d("Chord", x => String(1 + Math.round(10 * x)), 0.3), d("Wave", percent, 0.3)]];
+const PITCH = d("Pitch", x => noteOf(times(32, 880)(x)), 0.49455806), DECAY = d("Decay", percent, 0.45), ECHO = [d("Tone", percent, 0.8), d("Flutter", percent, 0), d("Feedback", percent, 0.35)];
+const PARTS = [
+  { name: "Voice", ways: VOICES.map(v => v[0]), hit: "Strike", dials: way => [PITCH, VOICES[way][1], VOICES[way][2], DECAY] },
+  { name: "Wash", ways: ["Limit", "Distort", "Shimmer"], hit: "Hold", dials: () => [d("Size"), d("Dense"), d("Tone", either), d("Regen")] },
+  { name: "Whalesong", ways: ["Calm", "Wild"], dials: () => [d("Cutoff", x => hertz(times(20, 20000)(x))), d("Resonance"), d("Drive"), d("Shape", shapeOf)] },
+  { name: "Echo", ways: ["Free", "In time"], dials: way => [way ? inTime : time, ...ECHO] },
+  { name: "Melody", ways: ["Rolling", "Riffs"], hit: "Dice", mover: true, dials: () => [d("Busy"), d("Change"), d("Bars off", x => { const n = Math.round(7 * x); return n ? n + (n > 1 ? " bars" : " bar") : "None"; }), d("Scale", x => ["Minor", "Dorian", "Phrygian", "Mixolydian"][Math.min(3, Math.floor(4 * x))])] },
+  { name: "Envelope", ways: ["Cycle", "Input", "Melody"], hit: "Fire", mover: true, dials: () => [d("Rise", x => lasts(times(0.001, 20)(x))), d("Fall", x => lasts(times(0.001, 20)(x))), d("Curve", either), d("Amount")] }];
+
+// ---- The controls the plugin has too: 0 to 1, or a place in a list.
+const all = {}, place = {};
+function control(id, def, last = 1) {
+  let at = def / last; const listeners = new Set();
+  return all[id] = { def: at, get: () => at, step: () => Math.round(at * last), set(v) { this.setNormalisedValue(unit(v)); }, to(n) { this.setNormalisedValue(n / last); },
+    getNormalisedValue: () => at, setNormalisedValue(v) { if (v === at) return; at = v; for (const fn of listeners) fn(); }, valueChangedEvent: { addListener: fn => listeners.add(fn) }, on(fn) { listeners.add(fn); fn(); } };
+}
+const START = [[0.49455806, 0.2, 0.5, 0.45], [0.65, 0.55, 0.5, 0.36], [0.52754381, 0.85, 0, 0], [0.24411318, 0.49, 0, 0.77], [0.5, 0, 0, 0.125], [0.73220115, 0.46500489, 0.62, 0.61]];
+// Turned by dragging up and down, finely with Shift, or with the arrow keys. A double click puts it back where it starts.
+function knob(c, label) {
+  const e = el("div", "knob"), front = el("i"), mark = el("u"); e.append(front, mark); e.tabIndex = 0; e.setAttribute("role", "slider"); e.setAttribute("aria-label", label); e.setAttribute("aria-valuemin", 0); e.setAttribute("aria-valuemax", 100);
+  c.on(() => { e.style.setProperty("--at", c.get().toFixed(4)); front.style.setProperty("--turn", c.get().toFixed(4)); e.setAttribute("aria-valuenow", Math.round(100 * c.get())); });
+  let y = null;
+  e.onpointerdown = ev => { if (ev.button || ev.ctrlKey) return; y = ev.clientY; e.setPointerCapture(ev.pointerId); };
+  e.onpointermove = ev => { if (y === null) return; c.set(c.get() + (y - ev.clientY) / (ev.shiftKey ? 2400 : 200)); y = ev.clientY; };
+  e.onpointerup = e.onpointercancel = () => { y = null; };
+  e.ondblclick = () => c.set(c.def);
+  e.onkeydown = ev => { const by = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[ev.key]; if (by) { ev.preventDefault(); c.set(c.get() + by * (ev.shiftKey ? 0.001 : 0.01)); } };
+  let shown = "";
+  return { el: e, reached(v) { const off = v === null || Math.abs(v - c.get()) < 0.012, key = off ? "" : v.toFixed(2); if (key === shown) return; shown = key; mark.style.opacity = off ? 0 : 1; if (!off) mark.style.setProperty("--turn", key); } };
+}
+
+// ---- The boxes, as they lie on the page: 1 and 2, then 3 and 4, then 5 and 6.
+const boxes = PARTS.map((part, q) => {
+  if (part.dials.length === 0) { const same = part.dials(); part.dials = () => same; }
+  const box = el("section", part.mover ? "box mover" : "box"), head = el("div", "head"), title = el("h2"), lamp = el("i", "lamp"), id = `s${q + 1}`;
+  title.append(el("small", "", q + 1), part.name); head.append(lamp, title); box.append(head);
+  if (part.hit) {
+    const b = el("button", "hit", part.hit), c = control(`${id}_hit`, 0), up = () => c.to(0); head.append(b); place[`${id}_hit`] = b;
+    b.onpointerdown = ev => { if (ev.button || ev.ctrlKey) return; b.setPointerCapture(ev.pointerId); c.to(1); }; b.onpointerup = b.onpointercancel = b.onblur = up;
+    b.onkeydown = ev => { if (ev.key === " " && !ev.repeat) c.to(1); }; b.onkeyup = up; c.on(() => flag(b, "down", c.step() === 1));
+  }
+  const ways = el("div", "ways"), sw = control(`${id}_sw`, q ? 0 : 4, 7), way = () => sw.step() % part.ways.length; place[`${id}_sw`] = ways; box.append(ways);
+  const row = el("div", "dials"); box.append(row);
+  const dials = FOUR.map(k => {
+    const c = control(`${id}_d${k + 1}`, START[q][k]), one = el("div", "dial"), name = el("b"), k1 = knob(c, `${part.name} dial ${k + 1}`), value = el("output");
+    const by = control(`${id}_d${k + 1}_by`, 0, 2), amount = control(`${id}_d${k + 1}_amt`, 0.5), who = el("button"), much = knob(amount, `${part.name} dial ${k + 1}, how far it is moved`), moved = el("div", "moved");
+    who.title = "What moves this dial"; who.onclick = () => by.to((by.step() + 1) % 3); moved.append(who, much.el); one.append(name, k1.el, value, moved); row.append(one);
+    place[`${id}_d${k + 1}`] = k1.el; place[`${id}_d${k + 1}_by`] = who; place[`${id}_d${k + 1}_amt`] = much.el;
+    by.on(() => { const n = by.step(); say(who, ["Move", "Melody", "Envel."][n]); flag(who, "set", n > 0); flag(moved, "off", n === 0); });
+    const words = () => { const now = part.dials(way())[k]; say(name, now.name); say(value, now.words(c.get())); };
+    c.on(words);
+    return { c, words, reached: k1.reached };
+  });
+  // A dial that is something else on another setting of the switch keeps a place for each thing it is.
+  const kept = new Map();
+  part.ways.forEach((name, n) => { const b = el("button", "", name); ways.append(b); b.onclick = () => {
+    const was = way(); if (was === n) return;
+    const old = part.dials(was), now = part.dials(n); sw.to(n);
+    FOUR.forEach(k => { const a = `${k}${was}`, z = `${k}${n}`; if (old[k] === now[k]) return; kept.set(a, dials[k].c.get()); dials[k].c.set(kept.get(z) ?? now[k].def); });
+  }; });
+  sw.on(() => { [...ways.children].forEach((b, n) => flag(b, "on", n === way())); dials.forEach(x => x.words()); });
+  $(q % 2 ? "right" : "left").append(box);
+  return { lamp, dials, part, way };
+});
+
+// ---- The matrix: what comes in along the bottom, where it goes down the right.
+const nameOf = n => { if (n < 4) return n ? `${PARTS[n].name} in` : "Output"; const q = Math.floor((n - 4) / 4); return `${PARTS[q].name} ${PARTS[q].dials(boxes[q].way())[(n - 4) % 4].name}`; };
+const sources = FOUR.map(k => control(`col${k + 1}_source`, k, 5)), targets = FOUR.map(k => control(`row${k + 1}_target`, k, 27)), cells = {};
+const carries = (row, col) => targets[row].step() < 4 && sources[col].step() < 4;
+FOUR.forEach(row => FOUR.forEach(col => { const id = `col${col + 1}_row${row + 1}`, c = control(id, row || col ? 0 : 0.4), k = knob(c, `Column ${col + 1} to row ${row + 1}`); cells[id] = { c, el: k.el }; place[id] = k.el; k.el.style.gridArea = `${row + 1} / ${col + 1}`; $("grid").append(k.el); }));
+function pick(c, id, text, count, area) {
+  const e = el("div", "pick"), name = el("span"), keys = el("div"); e.style.gridArea = area; place[id] = e;
+  [["\u25C0", -1], ["\u25B6", 1]].forEach(([sign, by]) => { const b = el("button", "", sign); b.ariaLabel = by < 0 ? "The one before" : "The next one"; keys.append(b); b.onclick = () => {
+    // A crossing that would carry something else now, sound or movement, is turned down first.
+    const was = Object.keys(cells).map(one => carries(one[8] - 1, one[3] - 1)); c.to((c.step() + by + count) % count);
+    Object.keys(cells).forEach((one, i) => { if (carries(one[8] - 1, one[3] - 1) !== was[i]) cells[one].c.set(0); });
+  }; });
+  e.append(name, keys); $("grid").append(e);
+  const show = () => { say(name, text(c.step())); for (const [one, { el: k }] of Object.entries(cells)) flag(k, "moves", !carries(one[8] - 1, one[3] - 1)); };
+  c.on(show); return show;
+}
+const names = [...sources.map((c, k) => pick(c, `col${k + 1}_source`, n => PARTS[n].name, 6, `5 / ${k + 1}`)), ...targets.map((c, k) => pick(c, `row${k + 1}_target`, nameOf, 28, `${k + 1} / 5`))];
+[1, 4].forEach(q => all[`s${q}_sw`].valueChangedEvent.addListener(() => names.forEach(show => show())));
+const volume = control("volume", 0.8), volumeKnob = knob(volume, "Volume"), volumeSays = el("output"); $("volume").append(el("b", "", "Volume"), volumeKnob.el, volumeSays); volume.on(() => say(volumeSays, percent(volume.get()))); place.volume = volumeKnob.el;
+control("s5_seed", 247, 1048575);
+
+// ---- What the plugin says (Capsule.h, live). Only what has changed is drawn.
+const lamp = (e, v) => { const to = (0.12 + 0.88 * Math.round(12 * unit(v)) / 12).toFixed(2); if (e.style.opacity !== to) e.style.opacity = to; };
+function heard(live, changed) {
+  if (changed.includes("lamps")) { boxes.forEach((b, q) => lamp(b.lamp, live.lamps[q < 4 ? q : q + 1])); lamp($("outLamp"), live.lamps[4]); }
+  if (changed.includes("places")) boxes.forEach((b, q) => b.dials.forEach((x, k) => x.reached(live.places[4 * q + k])));
+  if (changed.includes("song")) { const [playing, bpm] = live.song; say($("song"), playing ? `In time with Bitwig, ${bpm.toFixed(1)} BPM` : "Press play in Bitwig"); flag($("song"), "on", playing > 0.5); }
+}
+say($("song"), "Press play in Bitwig");
+addEventListener("DOMContentLoaded", () => { if (!window.plugin) return; for (const [id, c] of Object.entries(all)) window.plugin.link(id, c, place[id]); window.plugin.onLive(heard); });
+window.rack = { all, heard };
+}
+</script>
+</body>
+</html>
