@@ -269,6 +269,8 @@
         const missing = targets.filter(({ id }) => !moving[id]).map(({ id }) => id);
         if (missing.length) throw new Error(`patchGrid: no target() for ${missing.join(", ")}`);
         choices.forEach(id => c[id].valueChangedEvent.addListener(patched));
+        // A target nothing moves goes with its own knob, or it would go on showing where that was when it was let go.
+        targets.forEach(({ id }) => c[id].valueChangedEvent.addListener(() => { if (!shown.includes(id)) moving[id].moved(c[id].getNormalisedValue()); }));
         patched();
       },
       // True when silent has changed, so the page can call its own Lab.working's show.
