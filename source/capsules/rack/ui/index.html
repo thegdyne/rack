@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- Written by tools/rack/parts.mjs from the page, sketch/rack.html. Do not edit. -->
-<!-- pictures: vintage_knob_pointer vintage_neon_bar -->
+<!-- pictures: vintage_screw -->
 <html lang="en">
 <!-- Rack: a small instrument to build. One source, three effects and two movers, wired through a 4 x 4 matrix and small knobs.
      A sketch to play, not a plugin. Asked for by Gareth, 29 Dec 2026. Every part describes itself in PARTS, for the page and the
@@ -18,9 +18,11 @@
 <script src="../../../library/rumination-lab/page/parts/strips.js"></script>
 <script src="../../../library/rumination-lab/page/lab.js"></script>
 <script src="../../../library/rumination-lab/vintage/strips.js"></script>
+<script>for (const one of ["vintage_knob_pointer", "vintage_neon_bar"]) RUMINATION_STRIPS[one].file = new URL("./parts/" + one + "_128.png", document.baseURI).href;</script>
 <script src="../../../library/rumination-lab/vintage/vintage.js"></script>
 <script src="../../../library/rumination-lab/vintage/patch-grid.js"></script>
 <script src="../../../library/rumination-lab/vintage/small-knobs.js"></script>
+<link rel="stylesheet" href="./light.css">
 <style>
   html, body { margin: 0; overflow: hidden; user-select: none; } .rk-racks .rk-rack { height: 76px; }
   .rk-clock { width: 124px; text-align: center; font-weight: 500; opacity: 0.9; } .rk-clock b { display: block; font-size: 46px; line-height: 60px; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -364,7 +366,7 @@ function ring(state, box, r, glow) {
   let moved = null, hand = null, was = "";
   const show = () => {
     const v = state.getNormalisedValue(), to = moved ?? v, lit = glow(), key = v.toFixed(3) + to.toFixed(2) + lit[1] + (hand === null ? "" : hand.toFixed(2));
-    if (key === was) return; was = key;
+    if (key === was) return false; was = key;
     g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, box, box); g.lineCap = "round";
     arc(0, 1, "rgba(255,252,240,0.75)", wide * 1.15, 0.7); arc(0, 1, "#17140f", wide * 1.15); arc(0, 1, "#3a342a", wide * 0.65, 0.5);
     if (v > 0.002) { arc(0, v, lit[0], wide * 1.7); arc(0, v, lit[1], wide * 0.85); arc(0, v, lit[2], wide * 0.32); }
@@ -374,7 +376,7 @@ function ring(state, box, r, glow) {
   state.valueChangedEvent.addListener(show); show();
   // Where the controller's own knob is, while it hasn't met this one yet: a green dot. null takes it away.
   hands[state.id] = v => { hand = v; show(); };
-  return { el: over, show, to(v) { moved = v; show(); } };
+  return { el: over, show, to(v) { moved = v; Lab.inTurn(over, show); } };
 }
 at("grid").querySelectorAll(".v-cross").forEach(cross => {
   const slot = ring(c[cross.dataset.param], 100, 43, () => cross.classList.contains("v-move") ? MOVES_LIT : SOUND_LIT);
@@ -416,7 +418,7 @@ const boxes = ALL.map(slot => {
   const nothing = make("div", "rk-nothing", "Nothing in this slot"); pots.append(nothing);
   if (into) grid.target(id(slot, "in"), into, () => {});
   const nowDial = k => dialOf(now(slot), k, wayNow());
-  const words = k => { const d = now(slot).dials[k] && nowDial(k); if (d) dials[k].value.textContent = d.words(d.at(c[id(slot, "d" + (k + 1))].getNormalisedValue()), beatsPerMinute()); };
+  const words = k => { const d = now(slot).dials[k] && nowDial(k); if (d) Lab.write(dials[k].value, d.words(d.at(c[id(slot, "d" + (k + 1))].getNormalisedValue()), beatsPerMinute())); };
   const sw = c[id(slot, "sw")], hit = c[id(slot, "hit")], sync = c[id(slot, "sync")];
   const ways = FOUR.map(n => { const b = key("", () => sw.setScaledValue(n)); hands.append(b); return b; });
   // A switch with more than four has a row of its own.
@@ -591,7 +593,9 @@ const loud = () => { volume.value.textContent = c.volume.text(); }; c.volume.val
 const boss = make("div", "rk-boss"); boss.append(make("i"), make("span")); at("out").querySelector(".rk-under").after(boss);
 const pace = () => {
   Lab.write(clockBox.firstChild, drumsBpm ? String(Number(drumsBpm.toFixed(1))) : "-");
-  boss.classList.toggle("rk-following", songPlays); boss.lastChild.textContent = songPlays ? "In time with Bitwig" : "Bitwig is stopped";
+  const says = songPlays ? "In time with Bitwig" : "Bitwig is stopped";
+  if (boss.lastChild.textContent === says) return;   // a word put in again, the same, still makes Linux measure the whole page
+  boss.classList.toggle("rk-following", songPlays); boss.lastChild.textContent = says;
   boss.title = "The tempo and bar 1 are Bitwig's. Melody plays while it plays";
 };
 c.tempo.valueChangedEvent.addListener(() => { pace(); if (drumsBpm && !busy) say(`Following the drums. When they stop, Tempo will be ${Math.round(c.tempo.getScaledValue())}`); }); pace();

@@ -11,11 +11,20 @@ function windowOf(page) {
   const all = (from, to) => { if (!page.includes(from)) throw new Error(`rack.html no longer has: ${from}`); page = page.replaceAll(from, to); };
   const cut = (from, until, to) => { const a = page.indexOf(from), b = page.indexOf(until, a); if (a < 0 || b < 0) throw new Error(`rack.html no longer has: ${from.slice(0, 80)}`); page = page.slice(0, a) + to + page.slice(b); };
   const lab = "../../../library/rumination-lab/";
-  swap("<!DOCTYPE html>\n", "<!DOCTYPE html>\n<!-- Written by tools/rack/parts.mjs from the page, sketch/rack.html. Do not edit. -->\n<!-- pictures: vintage_knob_pointer vintage_neon_bar -->\n");
+  swap("<!DOCTYPE html>\n", "<!DOCTYPE html>\n<!-- Written by tools/rack/parts.mjs from the page, sketch/rack.html. Do not edit. -->\n<!-- pictures: vintage_screw -->\n");
   swap(/<meta name="claude:search"[^\n]*\n/.exec(page)[0], '<script type="module" src="./plugin/plugin.js"></script>\n');
   swap(`${lab}sketch/sketch.css`, "./walnut.css");
   cut(`<script src="${lab}sketch/sound.js">`, "<style>", "");
   swap("body { padding-top: 40px; box-sizing: border-box; }", "html, body { margin: 0; overflow: hidden; user-select: none; } .rk-racks .rk-rack { height: 76px; }\n  .rk-clock { width: 124px; text-align: center; font-weight: 500; opacity: 0.9; } .rk-clock b { display: block; font-size: 46px; line-height: 60px; font-weight: 600; font-variant-numeric: tabular-nums; }");
+  swap("<style>", '<link rel="stylesheet" href="./light.css">\n<style>');
+  // The knob and the matrix's bars at half the library's size, which is still sharper than they are seen: a quarter of the picture to send, open and draw from.
+  swap("<script src=\"../../../library/rumination-lab/vintage/vintage.js\"></script>", `<script>for (const one of ["vintage_knob_pointer", "vintage_neon_bar"]) RUMINATION_STRIPS[one].file = new URL("./parts/" + one + "_128.png", document.baseURI).href;</script>
+<script src="../../../library/rumination-lab/vintage/vintage.js"></script>`);
+  // The number under a dial: put in at once, each one makes Linux measure the whole page (lab.js, write).
+  swap("if (d) dials[k].value.textContent = d.words(d.at(c[id(slot, \"d\" + (k + 1))].getNormalisedValue()), beatsPerMinute());", "if (d) Lab.write(dials[k].value, d.words(d.at(c[id(slot, \"d\" + (k + 1))].getNormalisedValue()), beatsPerMinute()));");
+  // Where a dial has been moved to is drawn in its box's turn, not all over the panel at once (lab.js, inTurn).
+  swap("to(v) { moved = v; show(); }", "to(v) { moved = v; Lab.inTurn(over, show); }");
+  swap("if (key === was) return; was = key;", "if (key === was) return false; was = key;");
   // It is always on, and the song's tempo is the host's.
   swap("starts: { col1_row1: 0.5 } }", "starts: { col1_row1: 0.5 }, cc: { web_reset: null } }");
   swap('kind: "toggle", cc: 99,', 'kind: "toggle",');
@@ -25,7 +34,9 @@ function windowOf(page) {
   swap("let drumsBpm = 0;", "let songPlays = false, drumsBpm = 0;");
   cut("const pace = () => {", "c.tempo.valueChangedEvent.addListener(() => { pace();", `const pace = () => {
   Lab.write(clockBox.firstChild, drumsBpm ? String(Number(drumsBpm.toFixed(1))) : "-");
-  boss.classList.toggle("rk-following", songPlays); boss.lastChild.textContent = songPlays ? "In time with Bitwig" : "Bitwig is stopped";
+  const says = songPlays ? "In time with Bitwig" : "Bitwig is stopped";
+  if (boss.lastChild.textContent === says) return;   // a word put in again, the same, still makes Linux measure the whole page
+  boss.classList.toggle("rk-following", songPlays); boss.lastChild.textContent = says;
   boss.title = "The tempo and bar 1 are Bitwig's. Melody plays while it plays";
 };
 `);

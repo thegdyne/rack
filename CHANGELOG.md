@@ -6,6 +6,7 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 ## Unreleased
 
 - `source/params/Params.h`: a stepped parameter can have 32 names, for Rack's rows of 28. It was 24.
+- Linux: what JUCE sends a panel is always sent whole. A signal half way through a picture lost the rest of it, and the panel could die (`scripts/container/cmake-build.sh`).
 - A capsule's page can tell the capsule something that isn't a parameter (`plugin.tell`, the capsule's `tell`), and keep some text in a file for every
   project (`plugin.keep`, the capsule's `keeps`). A capsule with neither is as it was.
 

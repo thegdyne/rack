@@ -1,0 +1,12 @@
+/* Linux only (the page has the class lab-light): the processor draws the panel there. No soft shadow is worked out again each time something near it moves, and the
+   boxes are drawn once, with their dials' shadows, at the size they are seen at (lay in window.js). */
+.lab-light .pane.laid { background: none; }
+canvas.laid-under { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; border-radius: inherit; pointer-events: none; }
+.lab-light .rk-key { box-shadow: inset 0 1px 0 rgba(255,235,200,0.18), 0 1px 0 rgba(0,0,0,0.5); }
+.lab-light .v-grid .v-name { box-shadow: 0 1px 0 rgba(20,10,0,0.35), inset 0 1px 0 rgba(255,255,255,0.6); }
+.lab-light .rk-boss.rk-following i { box-shadow: 0 0 0 3px rgba(40,170,235,0.45); }
+.lab-light .small-knob { transition: none; }
+.lab-light .small-knob.small-used::after { box-shadow: 0 0 0 1px #17140f, 0 0 0 4px var(--small-whose), 0 0 0 7px color-mix(in srgb, var(--small-whose) 35%, transparent); }
+.lab-light .small-knob.small-used { box-shadow: 0 0 0 1px #17140f, 0 0 0 4px color-mix(in srgb, var(--small-whose) 55%, #17140f); }
+.lab-light .rk-pot output { display: block; height: 22px; contain: strict; }
+.lab-light .pane { contain: layout style; }
