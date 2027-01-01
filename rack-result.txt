@@ -22,6 +22,8 @@ THEN, on 4d67b49
   Step 4, Bitwig restarted after the project was saved       DONE  systemctl --user restart synth-host.service at
           00:21:37; Rack, its panel and WebKit were running by 00:23:49
   Step 5, load while playing                                 DONE  (below)
+  Step 7, delete branches on GitHub                          DONE  matrix-small-knobs (522c452) and rack-saving
+          (fa1ed96), each first found to be in origin/main (fa1ed96)
 
   No code edited, nothing merged.
 
