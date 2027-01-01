@@ -71,14 +71,14 @@ function pluginPlays(changes, seconds, { block = 128, frames = 1 } = {}) {
 }
 // How loud the difference is against the sound, in dB, over each half second, and the worst of them.
 function apart(a, b, seconds) {
-  let worst = -200, loudest = 0; const total = Math.floor(2 * RATE * seconds);
+  let worst = -200, loudest = 0, first = null; const total = Math.floor(2 * RATE * seconds);
   for (let i = 0; i < total; i++) loudest = Math.max(loudest, Math.abs(a[i]));
   for (let from = 0; from < total; from += RATE) {
     let x = 0, d = 0;
     for (let i = from; i < Math.min(total, from + RATE); i++) { x += a[i] * a[i]; d += (a[i] - b[i]) ** 2; }
-    worst = Math.max(worst, 10 * Math.log10((d + 1e-15) / (x + 1e-7)));
+    worst = Math.max(worst, 10 * Math.log10((d + 1e-15) / (x + 1e-7))); first ??= worst;
   }
-  return { worst, loudest };
+  return { worst, loudest, first };
 }
 
 let failed = 0;
@@ -171,13 +171,15 @@ cases["Whalesong howling into itself"] = set({ ...all, ...into, col3_row3: 0.75 
 const loud = (x, h) => { let sum = 0; for (let i = h * RATE; i < (h + 1) * RATE; i++) sum += x[i] * x[i]; return 10 * Math.log10(sum / RATE + 1e-7); };
 // Two parts carry the last digits on for good: Drift is chaos, and Complex's oscillators push each other and never start again. The page nudged by a hair leaves itself
 // as fast. (So can a long run with everything turned at random, a little: 20 dB there.) Compiled strictly they still have to follow the page closely; with fast maths they are held to how loud they are.
+// Each processor rounds in its own way, so a Drift starts about a thousandth from the page's on a Mac and is somewhere else within seconds. The page with its Drift nudged by a
+// billionth is up to 10 dB from itself in a half second, so 12 is the limit there. What a real fault can't hide from is the start: the first half second has to be near, before they part.
 const has = (changes, box, id) => changes.some(([, one, v]) => one === `s${box}_part` && v === part(box, id));
 function compare(name, changes) {
   globalThis.sang = false;
   const wild = has(changes, 5, "drift") || has(changes, 6, "drift") || changes.some(([, one, v]) => (/_by$/.test(one) && v === 3) || (/_source$/.test(one) && v === 6)), free = wild || has(changes, 1, "complex"), strict = LIMIT < -30;
-  const a = pagePlays(changes, 8), sings = globalThis.sang || loops.has(name), b = pluginPlays(changes, 8), { worst, loudest } = apart(a, b, 8), off = Math.max(...Array.from({ length: 16 }, (_, h) => Math.abs(loud(a, h) - loud(b, h))));
-  const near = free ? !strict || worst < -14 : worst < (!strict && name.includes("random") ? -20 : LIMIT), most = !free ? 0.25 : strict ? 0.5 : wild ? 6 : 1;
-  say((near || sings) && off < most && loudest > 0.01, `${name}: ${worst.toFixed(0)} dB apart at the worst${sings ? " (it sings)" : free ? " (it runs free)" : ""}, ${off.toFixed(2)} dB in loudness, peak ${loudest.toFixed(2)}`);
+  const a = pagePlays(changes, 8), sings = globalThis.sang || loops.has(name), b = pluginPlays(changes, 8), { worst, loudest, first } = apart(a, b, 8), off = Math.max(...Array.from({ length: 16 }, (_, h) => Math.abs(loud(a, h) - loud(b, h))));
+  const near = free ? (!wild || first < -30) && (!strict || worst < -14) : worst < (!strict && name.includes("random") ? -20 : LIMIT), most = !free ? 0.25 : strict ? 0.5 : wild ? 12 : 1;
+  say((near || sings) && off < most && loudest > 0.01, `${name}: ${worst.toFixed(0)} dB apart at the worst${sings ? " (it sings)" : wild ? ` (it runs free, from ${first.toFixed(0)})` : free ? " (it runs free)" : ""}, ${off.toFixed(2)} dB in loudness, peak ${loudest.toFixed(2)}`);
   if (globalThis.sang) compare(`${name}, on Calm`, changes.filter(([, one, v]) => !(/^s[234]_sw$/.test(one) && v > 0)));
 }
 for (const [name, changes] of Object.entries(cases)) if (name.includes(process.argv[4] ?? "")) compare(name, changes);
