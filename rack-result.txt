@@ -1,60 +1,41 @@
-RACK: results for 522c452 (branch matrix-small-knobs), 31 December 2026
+RACK: results for 4d67b49 (branch rack-drift), 1 January 2027
 
 IN SHORT
-  All passed. Rack.clap 522c452 is on the M920. The panel did not vanish in the 30 s measured.
-  Panel WebKitWebProcess 34.3% of a core, its parent 10.0%, the plugin host 15.9%.
+  All passed on 4d67b49. Rack.clap 4d67b49 is on the M920. Nothing vanished in the 20 s measured.
+  Panel WebKitWebProcess 25.9% of a core, its parent 7.4%, the plugin host 16.2%.
+  check.mjs first FAILED on b5d7c5c. The check was at fault, not Rack (below).
 
-  Step 1, Mac (~/src/rack): check out 522c452, submodules    PASS
-          build, Release (Tests)                             PASS  no compile warnings
-          ctest                                              PASS  100% of 369 tests
-          node tools/rack/check.mjs Builds/Tests             PASS  "THE SAME as the page" (whole output below)
-          scripts/build-local.sh                             PASS  AU and VST3 installed, auval passed, no warnings
-  Step 2, workstation: same commit, scripts/to-synth.sh      PASS  Rack.clap on the M920; no warnings
-          sha256 on the M920: 37d12efb699ad7841639571ba8d080b11d1707920d0d34380697ed955fae716b
-          tools/rack/load.sh                                 PASS  rack-load copied to /tmp on the M920, same sha256
-  Step 3, Bitwig restarted after the project was saved       DONE  systemctl --user restart synth-host.service,
-          21:52:40; active, with Rack and its panel loaded
-  Step 4, load while playing                                 DONE  (below)
-  Step 5, sound load                                         DONE  (below). /tmp/rack-load deleted.
-  Step 6, delete branches on GitHub                          DONE  plugin-start-patch (e2d2a89) and rack-every-part
-          (5dd9c6b), each first found to be in origin/main (5dd9c6b). No open pull requests. Default branch is main.
+FIRST RUN, on b5d7c5c
+  build, Release (incremental)                               PASS  no compile warnings
+  ctest                                                      PASS  100% of 371 tests
+  node tools/rack/check.mjs Builds/Tests                     FAIL  "1 NOT THE SAME", the same on a second run of the
+                                                                   Drift cases:
+    FAIL  the drift that is always there: 8 dB apart at the worst (it runs free), 8.16 dB in loudness, peak 0.29
+  Work stopped there. 4d67b49 changes only tools/rack/check.mjs (confirmed with git diff b5d7c5c..4d67b49): a Drift
+  has to start near the page's, and is then allowed 12 dB in loudness, where it was 6. Nothing was rebuilt on the Mac.
 
-  No code edited, no test changed.
+THEN, on 4d67b49
+  Step 2, Mac: node tools/rack/check.mjs Builds/Tests        PASS  "THE SAME as the page" (whole output below)
+          auval -strict -v aumf Rack Rmlb                    PASS  the AU built from b5d7c5c, the same source
+  Step 3, workstation: 4d67b49, scripts/to-synth.sh          PASS  Rack.clap on the M920; no warnings
+          sha256 on the M920: 1bcf72ac9295dba13f20bb96fe25011ee90096df5b1191b6b44771debeaeb840
+  Step 4, Bitwig restarted after the project was saved       DONE  systemctl --user restart synth-host.service at
+          00:21:37; Rack, its panel and WebKit were running by 00:23:49
+  Step 5, load while playing                                 DONE  (below)
 
-STEP 4, on the M920, looking only, 30 s while playing (times are the M920's clock)
+  No code edited, nothing merged.
+
+STEP 5, on the M920, looking only, 20 s while playing (times are the M920's clock)
 ----------------------------------------------------------------------
-host=117942 parent=117977 web=118001
-from 21:54:12
-WebKitWebProcess (118001): 34.3% of a core
-panel_parent (117977): 10.0% of a core
-plugin_host (117942): 15.9% of a core
-to 21:54:42, 8 cores
+host=154861 parent=154907 web=154923
+from 00:24:39
+WebKitWebProcess (154923): 25.9% of a core
+the panel's parent (154907): 7.4% of a core
+plugin host (154861): 16.2% of a core
+to 00:24:59, 8 cores
 All three were checked every second and were there throughout.
 
-STEP 5, /tmp/rack-load 5, after playing stopped (Bitwig and Rack still open), from 21:55:09 to 21:56:54
-----------------------------------------------------------------------
-at a sound thread's priority
-% of the time a block has                       average  999 in 1000  slowest
-his start patch                                    7.5%         8.9%     9.3%
-his start patch, the whole matrix on              10.9%        12.5%    12.5%
-only Complex                                       2.3%         3.2%     3.4%
-only Tones                                         2.4%         3.4%     3.5%
-only Voice                                         1.9%         3.5%     4.0%
-only Input                                         1.8%         3.3%     7.6%
-Voice and Wash                                     3.5%         4.6%     4.9%
-Voice and Spring                                   7.5%        10.4%    11.1%
-Voice and Whalesong                                7.8%         8.6%     8.6%
-Voice and Grains                                   2.7%         3.6%     3.7%
-Voice and Echo                                     2.6%         4.5%     4.6%
-Voice and Heat                                     4.6%         5.6%     5.7%
-the heaviest: Complex, three of Whalesong, all moving    21.0%        23.6%    24.9%
-a part swapped ten times a second, all on          8.3%        17.3%    17.6%
-the heaviest, in blocks of 64                     21.9%        25.4%    25.6%
-the heaviest, in blocks of 256                    20.8%        22.3%    22.3%
-the heaviest, in blocks of 512                    20.6%        21.8%    21.8%
-The limit is half: the heaviest rack's slowest block under 50%, in blocks of 128.
-
-STEP 1, node tools/rack/check.mjs, whole output
+node tools/rack/check.mjs on 4d67b49, whole output
 ----------------------------------------------------------------------
 pass  opens on his start patch
 pass  ui/index.html is what the page says
@@ -84,7 +65,7 @@ pass  complex, Stack, a drone, moved: -57 dB apart at the worst (it runs free), 
 pass  complex, Burst, played by Melody: -31 dB apart at the worst (it runs free), 0.02 dB in loudness, peak 0.89
 pass  complex, Burst, a drone, moved: -64 dB apart at the worst (it runs free), 0.00 dB in loudness, peak 0.18
 pass  tones, played by Melody: -103 dB apart at the worst, 0.00 dB in loudness, peak 0.93
-pass  tones, a drone, moved: -53 dB apart at the worst (it runs free), 0.01 dB in loudness, peak 0.23
+pass  tones, a drone, moved: -53 dB apart at the worst (it runs free, from -130), 0.01 dB in loudness, peak 0.23
 pass  what comes in, through every effect: -132 dB apart at the worst, 0.00 dB in loudness, peak 0.66
 pass  wash, Limit, in box 2: -82 dB apart at the worst, 0.00 dB in loudness, peak 0.73
 pass  wash, Distort, in box 3: -81 dB apart at the worst, 0.00 dB in loudness, peak 0.52
@@ -108,7 +89,7 @@ pass  lfo, Random, moving a filter, an echo and a send: -79 dB apart at the wors
 pass  envelope, Cycle, moving a filter, an echo and a send: -79 dB apart at the worst, 0.00 dB in loudness, peak 0.72
 pass  envelope, Input, moving a filter, an echo and a send: -77 dB apart at the worst, 0.00 dB in loudness, peak 0.67
 pass  envelope, Other, moving a filter, an echo and a send: -79 dB apart at the worst, 0.00 dB in loudness, peak 0.53
-pass  drift, moving a filter, an echo and a send: 2 dB apart at the worst (it runs free), 4.96 dB in loudness, peak 0.96
+pass  drift, moving a filter, an echo and a send: 2 dB apart at the worst (it runs free, from -81), 4.96 dB in loudness, peak 0.96
 pass  follower, Input, moving a filter, an echo and a send: -77 dB apart at the worst, 0.00 dB in loudness, peak 0.88
 pass  follower, Source, moving a filter, an echo and a send: -78 dB apart at the worst, 0.00 dB in loudness, peak 0.58
 pass  follower, Output, moving a filter, an echo and a send: -76 dB apart at the worst, 0.00 dB in loudness, peak 0.59
@@ -119,8 +100,18 @@ pass  LFO in time at its fastest, 1/128: -82 dB apart at the worst, 0.00 dB in l
 pass  sends opened and shut by the envelope: -80 dB apart at the worst, 0.00 dB in loudness, peak 0.58
 pass  sends moved by a fast LFO, free: -82 dB apart at the worst, 0.00 dB in loudness, peak 0.86
 pass  a small knob on a send of movement: -80 dB apart at the worst, 0.00 dB in loudness, peak 0.20
+pass  lfo, Sine, at many places in its round: -63 dB apart at the worst, 0.00 dB in loudness, peak 0.68
+pass  lfo, Triangle, at many places in its round: -60 dB apart at the worst, 0.00 dB in loudness, peak 0.81
+pass  lfo, Square, at many places in its round: -66 dB apart at the worst, 0.00 dB in loudness, peak 0.78
+pass  lfo, Random, at many places in its round: -59 dB apart at the worst, 0.00 dB in loudness, peak 0.92
+pass  drift, at many places in its round: -0 dB apart at the worst (it runs free, from -76), 0.24 dB in loudness, peak 0.75
+pass  envelope, Cycle, at many places in its round: -57 dB apart at the worst, 0.00 dB in loudness, peak 0.41
+pass  envelope, Input, at many places in its round: -59 dB apart at the worst, 0.00 dB in loudness, peak 0.37
+pass  envelope, Other, at many places in its round: -57 dB apart at the worst, 0.00 dB in loudness, peak 0.37
+pass  LFO in time, spread: -79 dB apart at the worst, 0.00 dB in loudness, peak 0.78
+pass  the drift that is always there: 8 dB apart at the worst (it runs free, from -55), 8.16 dB in loudness, peak 0.29
 pass  two of the same in a row: -81 dB apart at the worst, 0.00 dB in loudness, peak 0.34
-pass  every box swapped as it plays: -59 dB apart at the worst (it runs free), 0.00 dB in loudness, peak 0.83
+pass  every box swapped as it plays: -59 dB apart at the worst (it runs free, from -81), 0.00 dB in loudness, peak 0.83
 pass  everything turned at random, 1: -65 dB apart at the worst, 0.00 dB in loudness, peak 0.56
 pass  the same, with sends moved, 1: -65 dB apart at the worst, 0.00 dB in loudness, peak 0.86
 pass  everything turned at random, 2: -56 dB apart at the worst, 0.01 dB in loudness, peak 0.61
@@ -132,16 +123,16 @@ pass  everything turned at random, 4, on Calm: -69 dB apart at the worst, 0.00 d
 pass  everything turned at random, 5: -56 dB apart at the worst (it sings), 0.00 dB in loudness, peak 0.65
 pass  everything turned at random, 5, on Calm: -56 dB apart at the worst, 0.00 dB in loudness, peak 0.65
 pass  everything turned at random, 6: -79 dB apart at the worst, 0.00 dB in loudness, peak 0.41
-pass  any parts, swapped at random, 1: -65 dB apart at the worst (it runs free), 0.00 dB in loudness, peak 0.65
-pass  any parts, swapped at random, 2: -82 dB apart at the worst (it runs free), 0.00 dB in loudness, peak 0.74
+pass  any parts, swapped at random, 1: -65 dB apart at the worst (it runs free, from -82), 0.00 dB in loudness, peak 0.65
+pass  any parts, swapped at random, 2: -82 dB apart at the worst (it runs free, from -82), 0.00 dB in loudness, peak 0.74
 pass  any parts, swapped at random, 3: -50 dB apart at the worst, 0.00 dB in loudness, peak 0.58
 pass  any parts, swapped at random, 4: -52 dB apart at the worst (it sings), 0.00 dB in loudness, peak 0.51
-pass  any parts, swapped at random, 4, on Calm: -56 dB apart at the worst (it runs free), 0.00 dB in loudness, peak 0.52
-pass  any parts, swapped at random, 5: -43 dB apart at the worst (it runs free), 0.00 dB in loudness, peak 0.67
+pass  any parts, swapped at random, 4, on Calm: -56 dB apart at the worst (it runs free, from -82), 0.00 dB in loudness, peak 0.52
+pass  any parts, swapped at random, 5: -43 dB apart at the worst (it runs free, from -82), 0.00 dB in loudness, peak 0.67
 pass  any parts, swapped at random, 6: -61 dB apart at the worst (it sings), 0.00 dB in loudness, peak 0.84
 pass  any parts, swapped at random, 6, on Calm: -38 dB apart at the worst, 0.00 dB in loudness, peak 0.84
-pass  any parts, swapped at random, 7: -56 dB apart at the worst (it runs free), 0.00 dB in loudness, peak 0.53
-pass  any parts, swapped at random, 8: -80 dB apart at the worst (it runs free), 0.00 dB in loudness, peak 0.38
+pass  any parts, swapped at random, 7: -56 dB apart at the worst (it runs free, from -82), 0.00 dB in loudness, peak 0.53
+pass  any parts, swapped at random, 8: -80 dB apart at the worst (it runs free, from -82), 0.00 dB in loudness, peak 0.38
 pass  Whalesong howling into itself: -60 dB apart at the worst (it sings), 0.00 dB in loudness, peak 0.83
 pass  blocks of 64: -187 dB from blocks of 128
 pass  blocks of 100: -187 dB from blocks of 128
