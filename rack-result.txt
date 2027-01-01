@@ -1,43 +1,41 @@
-RACK: results for 4d67b49 (branch rack-drift), 1 January 2027
+RACK: results for 2c1e63c (branch rack-starter-fixes), 1 January 2027
 
 IN SHORT
-  All passed on 4d67b49. Rack.clap 4d67b49 is on the M920. Nothing vanished in the 20 s measured.
-  Panel WebKitWebProcess 25.9% of a core, its parent 7.4%, the plugin host 16.2%.
-  check.mjs first FAILED on b5d7c5c. The check was at fault, not Rack (below).
+  All passed. The panel weighs 40% of a core playing (limit 60). Rack.clap 2c1e63c is on the M920.
+  Bitwig was NOT restarted: it picks the new build up the next time it is opened.
 
-FIRST RUN, on b5d7c5c
-  build, Release (incremental)                               PASS  no compile warnings
-  ctest                                                      PASS  100% of 371 tests
-  node tools/rack/check.mjs Builds/Tests                     FAIL  "1 NOT THE SAME", the same on a second run of the
-                                                                   Drift cases:
-    FAIL  the drift that is always there: 8 dB apart at the worst (it runs free), 8.16 dB in loudness, peak 0.29
-  Work stopped there. 4d67b49 changes only tools/rack/check.mjs (confirmed with git diff b5d7c5c..4d67b49): a Drift
-  has to start near the page's, and is then allowed 12 dB in loudness, where it was 6. Nothing was rebuilt on the Mac.
+  Step 1, Mac: check out 2c1e63c, submodules                 PASS
+  Step 2, build, Release (incremental)                       PASS  no compile warnings
+          ctest                                              PASS  100% of 372 tests
+          node tools/rack/check.mjs Builds/Tests             PASS  "THE SAME as the page" (whole output below)
+          auval -strict -v aumf Rack Rmlb                    PASS
+  Step 3, workstation: Standalone built fresh, with LTO      PASS  no warnings; only Pamplejuce_Standalone
+          scripts/weight.sh                                  PASS  playing, its knobs turning (below)
+          IDLE=1 scripts/weight.sh                           PASS  (below)
+  Step 4, scripts/to-synth.sh                                PASS  Rack.clap on the M920; no warnings
+          sha256 on the M920: 84571e46298d6db71e4b9023cc5e9f02c925a6b378b58b4ed35e2c5c20ca6e5f
 
-THEN, on 4d67b49
-  Step 2, Mac: node tools/rack/check.mjs Builds/Tests        PASS  "THE SAME as the page" (whole output below)
-          auval -strict -v aumf Rack Rmlb                    PASS  the AU built from b5d7c5c, the same source
-  Step 3, workstation: 4d67b49, scripts/to-synth.sh          PASS  Rack.clap on the M920; no warnings
-          sha256 on the M920: 1bcf72ac9295dba13f20bb96fe25011ee90096df5b1191b6b44771debeaeb840
-  Step 4, Bitwig restarted after the project was saved       DONE  systemctl --user restart synth-host.service at
-          00:21:37; Rack, its panel and WebKit were running by 00:23:49
-  Step 5, load while playing                                 DONE  (below)
-  Step 7, delete branches on GitHub                          DONE  matrix-small-knobs (522c452) and rack-saving
-          (fa1ed96), each first found to be in origin/main (fa1ed96)
+  No code edited, no limit changed, nothing merged.
 
-  No code edited, nothing merged.
-
-STEP 5, on the M920, looking only, 20 s while playing (times are the M920's clock)
+STEP 3, whole output
 ----------------------------------------------------------------------
-host=154861 parent=154907 web=154923
-from 00:24:39
-WebKitWebProcess (154923): 25.9% of a core
-the panel's parent (154907): 7.4% of a core
-plugin host (154861): 16.2% of a core
-to 00:24:59, 8 cores
-All three were checked every second and were there throughout.
+== weight.sh
+Rack: panel 40% of a core (limit 60), sound 8% (limit 30)
+  playing, its knobs turning
+  most of it: WebKitWebProces / WebKitWebProces 38%, Rack / Rack 8%
+  the cores were going at 68% of full speed
+light enough
+exit 0
+== IDLE=1 scripts/weight.sh
+Rack: panel 6% of a core (limit 60), sound 6% (limit 30)
+  idle
+  most of it: WebKitWebProces / WebKitWebProces 6%, Rack / Rack 5%
+  the cores were going at 22% of full speed
+light enough
+exit 0
+ 00:43:10 up 3 days, 15:59,  2 users,  load average: 0.64, 0.45, 0.23
 
-node tools/rack/check.mjs on 4d67b49, whole output
+node tools/rack/check.mjs, whole output
 ----------------------------------------------------------------------
 pass  opens on his start patch
 pass  ui/index.html is what the page says
