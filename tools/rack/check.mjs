@@ -23,12 +23,12 @@ const fresh = new Function(`${code("parts")}
   ${page.match(/const fresh = \{[\s\S]*?\} \};/)[0]}
   return fresh;`)();
 const PARTS = new Function(`${code("parts")}; return PARTS;`)(), KINDS = ["source", "effect", "effect", "effect", "mover", "mover"];
-const base = { volume: 0.8, power: 1, s5_seed: 247, s6_seed: 247 };
+const base = { volume: 0.8, power: 1, s5_seed: 247, s6_seed: 247, drift_speed: 0.5 };
 KINDS.forEach((kind, s) => {
   base[`s${s + 1}_part`] = PARTS[kind].findIndex(p => p.id === fresh.parts[s]); base[`s${s + 1}_sw`] = 0; base[`s${s + 1}_sync`] = 0; base[`s${s + 1}_hit`] = 0;
-  for (let k = 1; k < 5; k++) { base[`s${s + 1}_d${k}_amt`] = 0; base[`s${s + 1}_d${k}_by`] = 0; }
+  for (let k = 1; k < 5; k++) for (const end of ["amt", "by", "at"]) base[`s${s + 1}_d${k}_${end}`] = 0;
 });
-for (let a = 0; a < 4; a++) { base[`col${a + 1}_source`] = a; base[`row${a + 1}_target`] = a; for (let b = 1; b < 5; b++) for (const end of ["", "_amt", "_by"]) base[`col${a + 1}_row${b}${end}`] = 0; }
+for (let a = 0; a < 4; a++) { base[`col${a + 1}_source`] = a; base[`col${a + 1}_source_at`] = 0; base[`row${a + 1}_target`] = a; for (let b = 1; b < 5; b++) for (const end of ["", "_amt", "_by", "_at"]) base[`col${a + 1}_row${b}${end}`] = 0; }
 Object.assign(base, fresh.set);
 
 // In its first block, 2.7 ms, the page doesn't know yet how late Whalesong is, so what waits for it starts waiting a block late. Put right here, or every comparison starts apart.
@@ -126,6 +126,11 @@ cases["LFO in time at its fastest, 1/128"] = set({ ...all, ...into, ...puts(5, "
 cases["sends opened and shut by the envelope"] = set({ ...all, ...into, col1_row2: 0, col1_row2_amt: 0.9, col1_row2_by: 2, col3_row1_amt: -1, col3_row1_by: 2, col1_row4_amt: 0.5, col1_row4_by: 1 });
 cases["sends moved by a fast LFO, free"] = set({ ...all, ...into, ...puts(5, "melody", [0.5, 0, 0, 0.1]), ...puts(6, "lfo", [0.97, 0.5, 0.5, 1]), col1_row1_amt: 0.6, col1_row1_by: 2, col2_row1_amt: -0.7, col2_row1_by: 2 });
 cases["a small knob on a send of movement"] = set({ ...all, ...into, col3_source: 5, row3_target: 12, col3_row3: 0.2, col3_row3_amt: 0.7, col3_row3_by: 1, col3_row4: 0.6, col3_row4_amt: -0.5, col3_row4_by: 2 });
+// Everything one mover moves, each at its own place in the round; and the Drift that is always there, on dials, sends, a column and a way in.
+for (const [id, dials] of [["lfo", [0.8, 0.35, 0.5, 0.9]], ["drift", [0.9, 0.4, 0.5, 0.9]], ["envelope", [0.3, 0.5, 0.7, 0.9]]])
+  labels("mover", id).forEach((name, n) => { cases[`${id}${name && `, ${name}`}, at many places in its round`] = set({ ...all, ...into, ...puts(6, id, dials, n), s3_d1_amt: 0.5, s3_d1_by: 2, s3_d1_at: 1, s4_d2_amt: 0.6, s4_d2_by: 2, s4_d2_at: 6, s2_d3_amt: 0.5, s2_d3_by: 2, s2_d3_at: 13, col2_row1_amt: 0.5, col2_row1_by: 2, col2_row1_at: 2, col3_row1_amt: -0.5, col3_row1_by: 2, col3_row1_at: 11, col4_source: 5, col4_source_at: 3, row4_target: 9, col4_row4: 0.4 }); });
+cases["LFO in time, spread"] = set({ ...all, ...into, ...puts(6, "lfo", [0.4, 0.5, 0.5, 1], 1), s6_sync: 1, s3_d1_amt: 0.5, s3_d1_by: 2, col1_row3_amt: -0.6, col1_row3_by: 2, col1_row3_at: 1, col1_row4_amt: -0.6, col1_row4_by: 2, col1_row4_at: 2 });
+cases["the drift that is always there"] = set({ ...all, ...into, drift_speed: 0.9, s3_d1_amt: 0.5, s3_d1_by: 3, s2_d3_amt: 0.6, s2_d3_by: 3, s2_d3_at: 2, col2_row1_amt: 0.5, col2_row1_by: 3, col2_row1_at: 1, col3_source: 6, col3_source_at: 4, col3_row3: 0.6, row4_target: 9, col3_row4: 0.4 });
 cases["two of the same in a row"] = set({ ...all, col1_row2: 0.7, col2_row3: 0.8, col3_row4: 0.8, ...puts(2, "echo", [0.5, 0.7, 0, 0.4]), ...puts(3, "echo", [0.3, 0.7, 0, 0.4]) });
 // Swapped while it plays, back again too, with sound going round.
 const swaps = [["s2_part", "spring"], ["s1_part", "complex"], ["s3_part", "heat"], ["s4_part", "grains"], ["s2_part", "echo"], ["s1_part", "tones"], ["s6_part", "lfo"], ["s3_part", "empty"], ["s2_part", "wash"], ["s1_part", "voice"], ["s4_part", "whalesong"], ["s5_part", "drift"], ["s5_part", "melody"], ["s3_part", "spring"], ["s1_part", "input"], ["s2_part", "spring"], ["s2_part", "wash"]];
@@ -169,7 +174,7 @@ const loud = (x, h) => { let sum = 0; for (let i = h * RATE; i < (h + 1) * RATE;
 const has = (changes, box, id) => changes.some(([, one, v]) => one === `s${box}_part` && v === part(box, id));
 function compare(name, changes) {
   globalThis.sang = false;
-  const wild = has(changes, 5, "drift") || has(changes, 6, "drift"), free = wild || has(changes, 1, "complex"), strict = LIMIT < -30;
+  const wild = has(changes, 5, "drift") || has(changes, 6, "drift") || changes.some(([, one, v]) => (/_by$/.test(one) && v === 3) || (/_source$/.test(one) && v === 6)), free = wild || has(changes, 1, "complex"), strict = LIMIT < -30;
   const a = pagePlays(changes, 8), sings = globalThis.sang || loops.has(name), b = pluginPlays(changes, 8), { worst, loudest } = apart(a, b, 8), off = Math.max(...Array.from({ length: 16 }, (_, h) => Math.abs(loud(a, h) - loud(b, h))));
   const near = free ? !strict || worst < -14 : worst < (!strict && name.includes("random") ? -20 : LIMIT), most = !free ? 0.25 : strict ? 0.5 : wild ? 6 : 1;
   say((near || sings) && off < most && loudest > 0.01, `${name}: ${worst.toFixed(0)} dB apart at the worst${sings ? " (it sings)" : free ? " (it runs free)" : ""}, ${off.toFixed(2)} dB in loudness, peak ${loudest.toFixed(2)}`);

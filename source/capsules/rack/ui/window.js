@@ -1,15 +1,15 @@
 // The page in the plugin's window: its controls kept level with the plugin's, and its lamps lit by the plugin's sound. The rest is the page (index.html).
 {
   // Values from the plugin (a project, a controller, the host, a swap) go in together, once a frame, in the order the page's own load() has: what is in a box, then
-  // what its dials are, then who moves them before how far. Out of that order the small knobs take a value for a turn of the hand, and let go of it.
-  const order = [/_part$/, /_(sw|sync)$/, /_(source|target)$/, /_by$/, /_amt$/, /^col\d_row\d$/, /./], placeOf = id => order.findIndex(kind => kind.test(id));
+  // what its dials are, then where each stands in its mover's round, then who moves them before how far. Out of that order the small knobs take a value for a turn of the hand, and let go of it.
+  const order = [/_part$/, /_(sw|sync)$/, /_(source|target)$/, /_at$/, /_by$/, /_amt$/, /^col\d_row\d$/, /./], rank = id => order.findIndex(kind => kind.test(id));
   const arrived = new Map(), alone = new Map();   // alone: how far a dial is moved, with nobody yet to move it
   let due = false;
   function settle() {
     due = false;
     for (const id of [...arrived.keys()]) if (id.endsWith("_by") && !arrived.has(id.slice(0, -3) + "_amt") && alone.has(id.slice(0, -3) + "_amt")) arrived.set(id.slice(0, -3) + "_amt", alone.get(id.slice(0, -3) + "_amt"));
     const words = [said, saidAt];   // a small knob says what it does when it is turned, and nobody has turned these
-    const list = [...arrived].sort(([a], [b]) => placeOf(a) - placeOf(b)); arrived.clear();
+    const list = [...arrived].sort(([a], [b]) => rank(a) - rank(b)); arrived.clear();
     if (list.some(([id]) => id.endsWith("_amt"))) small.stop();
     busy = true;
     for (const [id, value] of list) {
@@ -20,27 +20,28 @@
       c[id].setNormalisedValue(value);
     }
     busy = false; [said, saidAt] = words;
-    if (list.some(([id]) => placeOf(id) < 3)) refresh(); else { small.light(); redraw(); }
+    if (list.some(([id]) => rank(id) < 4)) refresh(); else { small.light(); redraw(); }
   }
   const lampOf = el => { const lamp = el.firstChild; let was = "", to = ""; return v => { to = Math.pow(unit(v), 0.7).toFixed(1); if (to !== was) Lab.inTurn(lamp, () => { if (to === was) return false; was = to; lamp.style.setProperty("--rk-lit", to); }); }; };
-  const ins = boxes.map(b => b.into && lampOf(b.into)), outs = boxes.map(b => lampOf(b.out)), outLamp = lampOf(outJack);
+  const ins = boxes.map(b => b.into && lampOf(b.into)), outs = boxes.map(b => lampOf(b.out)), outLamp = lampOf(outJack), driftLamp = lampOf(driftJack);
 
-  // lamps: how loud the four sounds and the output are, where the two movers are, and what goes into boxes 2 to 4. places: where every dial has been moved to.
-  // sends: where each of the matrix's knobs is, with what a mover has done to it. song: whether the host plays, and its tempo (Capsule.h, live).
-  function heard({ lamps, places, sends: sending, song }, changed) {
+  // lamps: how loud the four sounds and the output are, where the three movers are, and what goes into boxes 2 to 4. places: where every dial has been moved to.
+  // sends: where each of the matrix's knobs is, with what a mover has done to it. felt: what each thing with a mover is
+  // given by it, at its own place in the round: the dials, the matrix's knobs, its columns. song: whether the host plays, and its tempo (Capsule.h, live).
+  function heard({ lamps, places, sends: sending, felt, song }, changed) {
     if (changed.includes("song") && song) {
       const played = songPlays, was = drumsBpm; [songPlays, drumsBpm] = [song[0] > 0.5, song[1]];
       pace(); if (was !== drumsBpm) lengths(); if (played !== songPlays) redraw();
     }
-    if (!lamps || !places || !changed.some(name => name !== "song")) return;
-    const levels = lamps.slice(0, 5), movers = lamps.slice(5, 7);
-    live = { levels, movers, sends: sending, places: [1, 1, 1, 1, ...places], turned: FOUR.map(k => { const a = c[`col${k + 1}_source`].getScaledValue(); return a < 4 ? levels[a] : movers[a - 4]; }) };
-    boxes.forEach((b, k) => { outs[k](k < 4 ? levels[k] : now(k).rests ? movers[k - 4] : 0.5 + 0.5 * movers[k - 4]); ins[k]?.(lamps[6 + k]); });
+    if (!lamps || !places || !felt || !changed.some(name => name !== "song")) return;
+    const levels = lamps.slice(0, 5), movers = lamps.slice(5, 8);
+    live = { levels, movers, sends: sending, places: [1, 1, 1, 1, ...places], turned: FOUR.map(k => { const a = c[`col${k + 1}_source`].getScaledValue(); return a < 4 ? levels[a] : felt[40 + k]; }) };
+    boxes.forEach((b, k) => { outs[k](k < 4 ? levels[k] : now(k).rests ? movers[k - 4] : 0.5 + 0.5 * movers[k - 4]); ins[k]?.(lamps[7 + k]); });
     outLamp(levels[4]);
     const loud = levels[4] > 0 ? Math.pow(10, (levels[4] - 1) * 42 / 20) : 0; meter.hit([loud, loud]);
     // The matrix's bars ease to where they are going, a step each time they are shown, and the plugin says nothing more once nothing changes: so a few more.
     if (!easing) setTimeout(ease, 34); easing = 9;
-    grid.show({ turned: live.turned, places: live.places, silent: false }); small.show(movers);
+    grid.show({ turned: live.turned, places: live.places, silent: false }); if (changed.includes("felt")) glow(felt); driftLamp(0.5 + 0.5 * movers[2]);
     if (sending && changed.includes("sends")) sends.forEach((one, k) => { if (small.moves(one)) slotsOf[one].to(sending[k]); });
     if (changed.includes("lamps") || changed.includes("sends")) redraw();
   }

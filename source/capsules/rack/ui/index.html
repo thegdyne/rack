@@ -35,7 +35,7 @@
   .rk-head { display: flex; align-items: center; gap: 14px; height: 36px; margin: 0 6px; }
   .rk-slot { opacity: 0.72; font-size: 20px; min-width: 80px; }
   .pane h2.rk-name { font-size: 32px; line-height: 36px; margin: 0; text-align: left; letter-spacing: 0.02em; }
-  .rk-jacks { display: flex; gap: 14px; margin-left: auto; }
+  .rk-jacks { display: flex; gap: 14px; } .rk-resets { margin-left: auto; }
   .rk-jack { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 6px; margin: 0 !important; }
   .rk-jack i { width: 22px; height: 22px; border-radius: 50%; background: #2a1c10; box-shadow: 0 0 0 2px #17140f; flex: none; }
   .rk-jack i::after { content: ""; display: block; width: 100%; height: 100%; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff2cf, #ffab3d 45%, #e8761c); opacity: var(--rk-lit, 0); }
@@ -45,7 +45,9 @@
   .rk-key:hover { background: linear-gradient(#4a4337, #2e2921); }
   .rk-key:focus-visible, .v-name:focus-visible { outline: 3px solid #ffb53a; outline-offset: 2px; }
   .rk-key.rk-on { background: linear-gradient(#ffd08a, #ffab3d); color: #2a1605; }
+  .rk-key.rk-filling { background: linear-gradient(#ffd08a, #ffab3d) no-repeat left / 100% 100%, linear-gradient(#3a332b, #1d1915); animation: rk-fill 0.8s linear; } @keyframes rk-fill { from { background-size: 0 100%, auto; } }
   .rk-body { display: flex; align-items: center; flex: 1; }
+  .rk-resets { display: flex; gap: 6px; } .rk-resets .rk-key { height: 32px; padding: 0 10px; }
   .rk-pots { display: flex; flex: 1; justify-content: flex-start; gap: 2px; min-height: 176px; align-items: center; }
   .rk-hands { display: flex; flex-direction: column; gap: 5px; width: 122px; flex: none; }
   .rk-hands .rk-key { width: 100%; padding: 0 4px; height: 32px; }
@@ -64,11 +66,14 @@
   #flow { width: 100%; height: 100%; }
   #grid { display: flex; justify-content: center; margin-top: 2px; }
   #grid .v-cross { position: relative; }
+  /* Drift, in the corner under the rows' names. */
+  .rk-driftbox { position: absolute; right: 26px; bottom: 16px; width: 150px; display: flex; flex-direction: column; align-items: center; gap: 2px; } .rk-drifthead { display: flex; align-items: center; gap: 8px; font-size: 24px; }
   .v-grid .v-name { font-size: 20px; line-height: 21px; } .v-grid .v-name small { font-size: 19px; }
   .v-grid .v-out .v-name { width: 128px; margin-left: 12px; padding: 6px 6px 6px 10px; }
   .v-grid .v-in .v-name { width: 104px; font-size: 19px; }
   .rk-under { display: flex; align-items: center; justify-content: space-between; margin: 0 6px; }
   .rk-under > span i { display: inline-block; width: 26px; height: 7px; border-radius: 4px; margin-right: 8px; vertical-align: 2px; box-shadow: 0 0 0 2px #17140f; }
+  #resets { display: flex; align-items: center; gap: 10px; }
   .rk-under .resets .pill-btn { font-size: 20px !important; height: 34px !important; padding: 0 14px; }
   .rk-row { display: grid; grid-template-columns: 1fr 286px; gap: 14px; flex: 1; }
   .rk-racks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -107,8 +112,9 @@
     <div class="rk-side" id="left"></div>
     <div class="rk-mid">
       <div class="display rk-glass"><canvas id="flow" width="1372" height="496"></canvas></div>
-      <section class="pane white"><div class="rk-under"><span><i style="background:#ff9a3c"></i>Sound</span><span><i style="background:#3fb4d6"></i>Movement</span><div id="resets"></div></div>
+      <section class="pane white" style="position: relative"><div class="rk-under"><span><i style="background:#ff9a3c"></i>Sound</span><span><i style="background:#3fb4d6"></i>Movement</span><div id="resets"></div></div>
         <div id="grid"></div>
+        <div class="rk-driftbox" id="driftBox" data-source="from_6"></div>
       </section>
       <div class="rk-row">
         <section class="pane metal" id="racksPane"><div class="rk-under" id="racksHead"><span>Racks</span><span id="racksSay" style="font-weight:500">Click one to load it</span></div><div class="rk-racks" id="racks"></div></section>
@@ -174,6 +180,14 @@ const VOICES = [
   { name: "Organ", model: 12, gain: 0.95, a: dial("Overtone", 0.3, "Which overtone stands out"), b: dial("Width", 0.5, "How many stand out with it"), set: (a, b) => [0, a, b] },
   { name: "Chords", model: 14, gain: 1.5, a: dial("Chord", 0.3, "Which chord, of eleven", x => x, v => String(1 + Math.round(10 * v))), b: dial("Wave", 0.3, "The wave it is made of"), set: (a, b) => [a, 0.3, b] }];
 const midiOf = hz => 69 + 12 * Math.log2(hz / 440);
+
+// Everything one mover moves is spread round its cycle, so it doesn't all go up and down together: the first at 0 degrees, the next at 180, 90, 270, then the gaps.
+// Each keeps its place, so another one never shifts what already moves. A mover with a cycle has at (place), its value there; what goes by the notes hasn't.
+const ROUND = [0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15].map(p => p / 16);
+const aside = (now, side, place) => now * Math.cos(2 * Math.PI * ROUND[place]) + side * Math.sin(2 * Math.PI * ROUND[place]);
+// Drift's two sides: its usual swing, and how high up its wings it is, which has nothing to do with which wing. (Its x and y go nearly together.)
+const sides = o => [o.q[0], o.q[2]];
+const DRIFT_SPEED = () => dial("Speed", 0.5, "How fast it wanders", times(0.03, 3), v => v.toFixed(2) + " x", 0.3);
 
 // The LFO's Rate went up to 20 Hz until 31 Dec 2026. A rack saved before then is given the place on the dial with the speed it had (brought, below).
 const LFO_TOP = 100, LFO_WAS = Math.log(20 / 0.01) / Math.log(LFO_TOP / 0.01);
@@ -258,12 +272,12 @@ const PARTS = {
       make(lab) { const o = lab.heat(), k = lab.crush(); return { own: [o, k], run([low, high, broken, drive], { sw, input }) { return k.set({ hz: 26000 * Math.pow(0.07, broken), bits: 10 - 6.8 * broken, tone: 1, mix: Math.min(1, broken * 25) }).run(o.set({ circuit: sw, drive, low, high }).run(input)); } }; } },
     { id: "empty", name: "Empty", says: "Nothing in this slot", dials: [], make() { const out = stereo(); return { run: () => out }; } }],
   mover: [
-    { id: "lfo", name: "LFO", says: "A wave going round", colour: 0, switch: { name: "Wave", labels: ["Sine", "Triangle", "Square", "Random"], help: "Its shape" }, timed: "Rate", ways: [null, { 0: LFO_NOTES }],
+    { id: "lfo", name: "LFO", says: "A wave going round", colour: 0, spreads: true, switch: { name: "Wave", labels: ["Sine", "Triangle", "Square", "Random"], help: "Its shape" }, timed: "Rate", ways: [null, { 0: LFO_NOTES }],
       dials: [dial("Rate", where(0.01, LFO_TOP, 0.3), "How often it goes round", times(0.01, LFO_TOP), v => v < 1 ? (1 / v).toFixed(1) + " s" : hertz(v), 0.27 * LFO_WAS), dial("Skew", 0.5, "Pushes the middle of the wave to one side", x => 2 * x - 1, either), OFFSET(), AMOUNT()],
-      make(lab, rate) { let turns = 0; const wave = ([speed, skew], { sw, sync, beat, n }) => {
-        if (sync) turns = beat / NOTES[speed][1]; else turns += speed * n / rate; const whole = Math.floor(turns), p = turns - whole, mid = 0.5 + 0.48 * skew, lean = p < mid ? 0.5 * p / mid : 0.5 + 0.5 * (p - mid) / (1 - mid);
-        if (sw === 3) { let x = Math.imul(whole + 77, 0x9e3779b1); x = Math.imul(x ^ x >>> 16, 0x85ebca6b); x = Math.imul(x ^ x >>> 13, 0xc2b2ae35); return ((x ^ x >>> 16) >>> 0) / 2147483648 - 1; }
-        return sw === 0 ? Math.sin(2 * Math.PI * lean) : sw === 1 ? 1 - 2 * Math.abs(2 * lean - 1) : lean < 0.5 ? 1 : -1; }; return { run: (v, x) => held(wave(v, x) * v[3] + v[2]) }; } },
+      make(lab, rate) { let turns = 0, was = null; const wave = ([speed, skew], { sw }, place) => {
+        const there = turns - (sw === 3 ? 0 : ROUND[place]), whole = Math.floor(there), p = there - whole, mid = 0.5 + 0.48 * skew, lean = p < mid ? 0.5 * p / mid : 0.5 + 0.5 * (p - mid) / (1 - mid);
+        if (sw === 3) { let x = Math.imul(whole + 77 + 1009 * place, 0x9e3779b1);   /* Random steps together, each to a level of its own */ x = Math.imul(x ^ x >>> 16, 0x85ebca6b); x = Math.imul(x ^ x >>> 13, 0xc2b2ae35); return ((x ^ x >>> 16) >>> 0) / 2147483648 - 1; }
+        return sw === 0 ? Math.sin(2 * Math.PI * lean) : sw === 1 ? 1 - 2 * Math.abs(2 * lean - 1) : lean < 0.5 ? 1 : -1; }; const at = place => held(wave(was[0], was[1], place) * was[0][3] + was[0][2]); return { at, run(v, x) { if (x.sync) turns = x.beat / NOTES[v[0]][1]; else turns += v[0] * x.n / rate; was = [[...v], x]; return at(0); } }; } },
     { id: "envelope", name: "Envelope", says: "Up, and back down", rests: true, switch: { name: "Set off by", labels: ["Cycle", "Input", "Other"], def: 0, help: "Cycle goes round by itself. Input is set off by what comes in. Other is set off by the other mover" }, button: { name: "Fire", help: "Sets it off now" },
       dials: [dial("Rise", where(0.001, 20, 0.6), "How long it takes to go up", times(0.001, 20), lasts), dial("Fall", where(0.001, 20, 2), "How long it takes to come down", times(0.001, 20), lasts), dial("Curve", 0.5, "Bends both slopes. In the middle they are straight", x => 2 * x - 1, either), AMOUNT()],
       make(lab, rate) { let at = 0, up = false, armed = true; return { run([rise, fall, curve, amount], { sw, pressed, hears, other, otherRests, n }) {
@@ -273,8 +287,8 @@ const PARTS = {
         at += up ? n / rate / rise : -n / rate / fall;
         if (at >= 1) { at = 1; up = false; } else if (at < 0) at = 0;
         const b = 5 * curve; return amount * (Math.abs(b) < 0.01 ? at : Math.expm1(b * at) / Math.expm1(b)); } }; } },
-    { id: "drift", name: "Drift", says: "Slow chaos that never repeats", dials: [dial("Speed", 0.5, "How fast it wanders", times(0.03, 3), v => v.toFixed(2) + " x", 0.3), dial("Stir", 0, "Makes the chaos rougher"), dial("Shake", 0, "A quick flicker on top"), AMOUNT()],
-      make(lab) { const o = lab.lorenz(), w = lab.wander(7); return { own: [w], run: ([speed, stir, shake, amount]) => held(amount * (o.run(speed, stir).q[0] + shake * w.run(0, 1))) }; } },
+    { id: "drift", name: "Drift", says: "Slow chaos that never repeats", spreads: true, dials: [DRIFT_SPEED(), dial("Stir", 0, "Makes the chaos rougher"), dial("Shake", 0, "A quick flicker on top"), AMOUNT()],
+      make(lab) { const o = lab.lorenz(), w = lab.wander(7); let q = [0, 0], shaken = 0, much = 0; const at = place => held(much * (aside(...q, place) + shaken)); return { own: [w], at, run([speed, stir, shake, amount]) { q = sides(o.run(speed, stir)); shaken = shake * w.run(0, 1); much = amount; return at(0); } }; } },
     { id: "follower", name: "Follower", says: "How loud something is", rests: true, switch: { name: "Listens to", labels: ["Input", "Source", "Output"], help: "Which sound it follows" },
       dials: [dial("Rise", where(0.001, 20, 0.01), "The quickest it can go up", times(0.001, 20), lasts), dial("Fall", where(0.001, 20, 0.3), "The quickest it can come down", times(0.001, 20), lasts), OFFSET(), AMOUNT()],
       make(lab, rate) { let at = 0; return { run([rise, fall, offset, amount], { sw, hears, n }) { const to = [hears.input, hears.source, hears.output][sw]; at = to > at ? Math.min(to, at + n / rate / rise) : Math.max(to, at - n / rate / fall); return held(at * amount + offset); } }; } },
@@ -309,19 +323,23 @@ const place = { source: "Source", effect: "Effect", mover: "Mover" }, nameOfSlot
 const start = ["voice", "wash", "whalesong", "echo", "melody", "envelope"], startAt = slot => PARTS[SLOTS[slot]].findIndex(p => p.id === start[slot]);
 let c = null;
 const now = slot => partIn(slot, c ? c[id(slot, "part")].getScaledValue() : startAt(slot));
-// Two of the same are told apart by their slot.
-const called = slot => { const part = now(slot), same = ALL.filter(k => SLOTS[k] === SLOTS[slot] && now(k) === part); return same.length > 1 ? `${part.name} ${same.indexOf(slot) + 1}` : part.name; };
+// Two of the same are told apart by their slot. The Drift beside the matrix is always there, and is the first of them.
+const DRIFT = 6;
+const called = slot => { if (slot === DRIFT) return "Drift"; const part = now(slot); if (part.id === "drift") return slot === 5 && now(4).id === "drift" ? "Drift 3" : "Drift 2"; const same = ALL.filter(k => SLOTS[k] === SLOTS[slot] && now(k) === part); return same.length > 1 ? `${part.name} ${same.indexOf(slot) + 1}` : part.name; };
 
 // The matrix's two lists: what can feed a column, and where a row can go. Their names follow what is in the slots.
 const sources = ALL.map(slot => ({ id: "from_" + slot, get section() { return called(slot); }, what: slot < 4 ? "sound" : "moves", get help() { return now(slot).says; }, ...(slot < 4 && { carries: "sound" }) }));
+sources.push({ id: "from_6", section: "Drift", what: "moves", help: "Slow chaos that never repeats" });
 const targets = [{ id: "out_in", section: "Output", carries: "sound" }, ...[1, 2, 3].map(slot => ({ id: id(slot, "in"), get section() { return called(slot); }, carries: "sound" })),
   ...ALL.flatMap(slot => FOUR.map(k => ({ id: id(slot, "d" + (k + 1)), get section() { return called(slot); } })))];
 const home = targets.slice(0, 4).map(t => t.id);
 const spec = { sources, targets, columns: FOUR.map(k => "from_" + k), rows: home, starts: { col1_row1: 0.5 }, cc: { web_reset: null } };
-const movers = [4, 5].map(slot => ({ id: "from_" + slot, get name() { return called(slot); }, colour: ["lfo", "envelope"][slot - 4], get rests() { return !!now(slot).rests; } }));
+const movers = [4, 5, DRIFT].map(slot => ({ id: "from_" + slot, get name() { return called(slot); }, colour: ["lfo", "envelope", "drift"][slot - 4], get rests() { return slot !== DRIFT && !!now(slot).rests; } }));
 // Each knob of the matrix has a small knob too, so a mover can open and close a send. They come after the dials', so nothing before them changes place.
 const sends = FOUR.flatMap(row => FOUR.map(col => `col${col + 1}_row${row + 1}`)), isSend = one => sends.includes(one);
 const smallSpec = { movers, moved: [...targets.slice(4).map(t => t.id), ...sends] };
+// Everything a mover can be given to, the matrix's columns too, and its place in that mover's round (ROUND).
+const USERS = [...smallSpec.moved, ...FOUR.map(k => `col${k + 1}_source`)];
 // The controllers are in HANDS, further down.
 c = Lab.controls([
   { id: "power", name: "Sound", kind: "toggle", help: "Switches the whole rack on and off" },
@@ -333,9 +351,10 @@ c = Lab.controls([
     { id: id(slot, "hit"), name: "Button", kind: "trigger" }]),
   ...home.map(one => ({ id: one, name: one === "out_in" ? "main out" : "In", def: 1 })),
   { id: "tempo", name: "Tempo", min: 50, max: 200, def: 110, unit: "BPM", help: "How fast the whole rack goes: Melody, and any Echo or LFO that is in time. While the drums play, theirs is used" },
+  { id: "drift_speed", name: "Speed", def: DRIFT_SPEED().def, help: "How fast Drift wanders" },
   { id: "volume", name: "Volume", def: 0.8, unit: "%", help: "How loud it all is" },
   { id: "fine", name: "Fine", kind: "toggle", help: "While it is on, or Shift is held, knobs move in small steps" },
-  ...Vintage.patchGrid.controls(spec), ...Vintage.smallKnobs.controls(smallSpec)]);
+  ...Vintage.patchGrid.controls(spec), ...Vintage.smallKnobs.controls(smallSpec), ...USERS.map(one => ({ id: one + "_at", name: "Place in the round", labels: ROUND.map(p => 360 * p + "°"), def: 0 }))]);
 const SAVED = Object.keys(c).filter(one => c[one].kind !== "trigger" && !["power", "fine", "volume", ...home].includes(one));
 c.power.setNormalisedValue(1);
 </script>
@@ -347,20 +366,31 @@ at("fineButton").append(Lab.fineButton(c.fine).el);
 const meter = Lab.output(); at("output").append(meter.el);
 
 let said = "", saidAt = -1e9, live = null;
-const say = text => { said = text.startsWith("Press an Out first") ? "Press Out on a mover first, then turn this small knob" : text.replace("beside a dial", "beside a dial or a matrix knob"); saidAt = performance.now(); redraw(); setTimeout(redraw, 4600); };
+let named = "";   // the last thing a small knob spoke of
+const say = text => { if (/ (up|down), \d+%$/.test(text) && angleAt(named) !== null) text += `, at ${angleAt(named)}°`; said = text.startsWith("Press an Out first") ? "Press Out on a mover first, then turn this small knob" : text.replace("beside a dial", "beside a dial or a matrix knob"); saidAt = performance.now(); redraw(); setTimeout(redraw, 4600); };
 const surface = {};
 SLOTS.forEach((kind, k) => PARTS[kind].forEach((p, n) => { surface[p.name] = { source: "#d0ae6c", effect: "#8a5a34", mover: "#4a4f58" }[kind]; for (let i = 1; i < 4; i++) surface[`${p.name} ${i}`] = surface[p.name]; }));
 surface.Output = "#b4b6b8";
 
+// Which mover has this, 0 to 2, or -1; and where in its round, in degrees, or null for one that has no cycle.
+const moverOf = one => one.endsWith("_source") ? Math.max(-1, c[one].getScaledValue() - 4) : c[one + "_by"].getScaledValue() - 1;
+const spreads = mover => mover === 2 || (mover >= 0 && !!now(4 + mover).spreads);
+const angleAt = one => one && spreads(moverOf(one)) ? 360 * ROUND[c[one + "_at"].getScaledValue()] : null;
+// The first place that nothing else on its mover has.
+function placeOf(one) {
+  const mover = moverOf(one), taken = mover < 0 ? [] : USERS.filter(other => other !== one && moverOf(other) === mover).map(other => c[other + "_at"].getScaledValue());
+  const free = ROUND.findIndex((_, place) => !taken.includes(place));
+  c[one + "_at"].setScaledValue(mover < 0 ? 0 : free < 0 ? taken.length % ROUND.length : free);
+}
 // The matrix, with the black pointer knob.
 const plain = Vintage.matrix; Vintage.matrix = (sends, options) => plain(sends, { ...options, kind: "pointer" });
-const grid = Vintage.patchGrid(c, at("grid"), { ...spec, also: sends.flatMap(one => [one + "_amt", one + "_by"]), surface, cell: 112, size: 74, neon: 104, display: at("flow"), say, pick: e => e.target.closest?.("[data-source]")?.dataset.source ?? null,
+const grid = Vintage.patchGrid(c, at("grid"), { ...spec, surface, angleOf: col => { const one = `col${col + 1}_source`, at = angleAt(one); return at || (at === 0 && USERS.some(other => other !== one && moverOf(other) === moverOf(one))) ? at : null; }, cell: 112, size: 74, neon: 104, display: at("flow"), say, pick: e => e.target.closest?.("[data-source]")?.dataset.source ?? null,
   direct: one => small.moves(one), changed: () => { if (grid.asking()) small.stop(); draw(); } });
 Vintage.matrix = plain;
 // What a crossing joins now: "Voice into Wash".
 const ends = one => [sources[c[`col${one[3]}_source`].getScaledValue()], targets[c[`row${one[8]}_target`].getScaledValue()]];
 const joins = one => { const [from, to] = ends(one); return `${from.section} into ${to.section}${to.carries ? "" : " " + c[to.id].name}`; };
-const small = Vintage.smallKnobs(c, { ...smallSpec, say, name: one => isSend(one) ? joins(one) : `${targets.find(t => t.id === one).section} ${c[one].name}`, through: one => grid.reaches(one), changed: () => { grid.refresh(); draw(); } });
+const small = Vintage.smallKnobs(c, { ...smallSpec, say, name: one => (named = one) && isSend(one) ? joins(one) : `${targets.find(t => t.id === one).section} ${c[one].name}`, through: one => grid.reaches(one), changed: () => { grid.refresh(); draw(); } });
 at("resets").append(grid.resets.el);
 
 const SOUND_LIT = ["rgba(255,130,30,0.45)", "#ff8a1f", "#fff0d2"], MOVES_LIT = ["rgba(40,170,235,0.45)", "#2aa7e0", "#c9f4ff"], DIAL_LIT = ["transparent", "#f0e2c0", "#fffaf0"];
@@ -392,6 +422,9 @@ at("grid").querySelectorAll(".v-cross").forEach(cross => {
   small.beside(cross, cross.dataset.param, 74, 112, { x: 107, y: 107, half: 17 });   // in the corner between four knobs, clear of all of them
   new MutationObserver(slot.show).observe(cross, { attributes: true, attributeFilter: ["class"] });
 });
+// Given to another mover, it takes a new place in that one's round.
+const had = new Map(USERS.map(one => [one, moverOf(one)]));
+for (const one of USERS) c[one.endsWith("_source") ? one : one + "_by"].valueChangedEvent.addListener(() => { const mover = moverOf(one); if (mover === had.get(one)) return; had.set(one, mover); if (!busy) { placeOf(one); grid.refresh(); } });
 // A crossing that changes from sound to movement, or back, starts again from 0 (patch-grid.js), and so does its small knob: or it would open what was just shut.
 const passing = () => sends.map(one => ends(one).every(end => end.carries === "sound"));
 let passed = passing();
@@ -399,8 +432,7 @@ for (const k of FOUR) for (const one of [`col${k + 1}_source`, `row${k + 1}_targ
 const letGoOfSend = one => { c[one + "_amt"].setScaledValue(0); c[one + "_by"].setScaledValue(0); };
 for (const one of sends) c[one + "_amt"].valueChangedEvent.addListener(() => { if (!small.moves(one)) slotsOf[one].to(null); });
 
-const BIG = 92;
-function pot(one, hasSmall) {
+function pot(one, hasSmall, BIG = 92) {
   const state = c[one], box = Math.round(BIG * 1.34), half = 17, out = 0.62 * BIG + half + 7, x = box / 2 + 0.93 * out, y = box / 2 + 0.36 * out, spare = hasSmall ? Math.round(x + half + 2 - box) : 0;
   const el = make("div", "rk-pot"), face = make("div", "rk-face"), word = make("div", "rk-word", state.name), value = make("output"), slot = ring(state, box, BIG * 0.575, () => DIAL_LIT);
   const front = Vintage.knob(state, { size: BIG, kind: "pointer" }).el.querySelector(".v-face");
@@ -410,6 +442,15 @@ function pot(one, hasSmall) {
   face.append(front, slot.el); el.append(face, word, value); el.dataset.param = one;
   if (hasSmall) small.beside(face, one, BIG, box, { x, y, half });
   return { el, word, value, to: slot.to, front };
+}
+// One that replaces something for good: held down until it has filled. A click only says so.
+function longKey(text, done, help) {
+  const el = key(text, () => {}, help); let wait = 0;
+  const stop = () => { if (!wait) return; clearTimeout(wait); wait = 0; el.classList.remove("rk-filling"); say(`Hold ${text} until it fills. A click changes nothing`); };
+  const start = () => { if (wait) return; el.classList.add("rk-filling"); wait = setTimeout(() => { wait = 0; el.classList.remove("rk-filling"); done(); }, 800); };
+  el.addEventListener("pointerdown", e => { if (!e.button) start(); }); for (const one of ["pointerup", "pointerleave", "pointercancel", "blur"]) el.addEventListener(one, stop);
+  el.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) start(); }); el.addEventListener("keyup", stop);
+  return el;
 }
 function key(text, press, help = "") { const el = make("button", "rk-key", text); el.type = "button"; el.title = help; el.addEventListener("click", press); return el; }
 
@@ -424,7 +465,12 @@ const boxes = ALL.map(slot => {
   const kind = SLOTS[slot], el = make("section", "pane " + { source: "cream", effect: "brown", mover: "dark" }[kind]), head = make("div", "rk-head"), title = make("h2", "rk-name"), jacks = make("div", "rk-jacks"), pick = make("div", "rk-pick"), body = make("div", "rk-body"), pots = make("div", "rk-pots"), hands = make("div", "rk-hands");
   const jack = (word, help) => { const j = make("div", "rk-jack"); j.append(make("i"), make("span", "", word)); j.title = help; jacks.append(j); return j; };
   const into = kind === "effect" ? jack("In", "Lit by the sound going in") : null, out = jack("Out", "Lit by what comes out");
-  head.append(make("span", "rk-slot", nameOfSlot(slot)), title, jacks);
+  // The four dials back to where this part starts them; and its four small knobs off.
+  const resets = make("div", "rk-resets"), four = FOUR.map(k => id(slot, "d" + (k + 1)));
+  const resetKnobs = key("Reset", () => { FOUR.forEach(k => { const d = nowDial(k); if (d) c[four[k]].setNormalisedValue(d.def); }); say(`${called(slot)}'s knobs are back where they start`); }, "Puts this box's four knobs back where they start. What moves them stays");
+  const resetMods = key("Reset Mod", () => letGoOfAll(four, `Nothing moves ${called(slot)}'s knobs now`), "Turns off this box's four small knobs. The knobs stay as they are");
+  resets.append(resetKnobs, resetMods);
+  head.append(make("span", "rk-slot", nameOfSlot(slot)), title, resets, jacks);
   const picks = PARTS[kind].map((p, n) => { const b = key(p.name, () => swap(slot, n), p.says); pick.append(b); return b; });
   el.dataset.source = "from_" + slot;
   const dials = FOUR.map(k => { const one = id(slot, "d" + (k + 1)), made = pot(one, true); pots.append(made.el); grid.target(one, made.el, made.to); c[one].valueChangedEvent.addListener(() => words(k)); return made; });
@@ -463,7 +509,7 @@ const boxes = ALL.map(slot => {
   if (kind === "mover") small.out(out, "from_" + slot);
   return { el, into, out, value: k => dials[k].value, words, lit, press, show() {
     const part = now(slot);
-    title.textContent = part.name;
+    title.textContent = part.name; resets.style.display = part.dials.length ? "" : "none";
     picks.forEach((b, n) => b.classList.toggle("rk-on", PARTS[kind][n] === part));
     dials.forEach((made, k) => { const d = part.dials[k]; made.el.classList.toggle("rk-spare", !d); if (d) face(k); });
     way = wayNow();
@@ -477,6 +523,10 @@ const boxes = ALL.map(slot => {
 });
 const lengths = () => boxes.forEach(b => FOUR.forEach(b.words)); c.tempo.valueChangedEvent.addListener(lengths);
 const refresh = () => { boxes.forEach(b => b.show()); grid.refresh(); small.light(); draw(); };
+
+// Small knobs off, all at once, and one word about it.
+function letGoOfAll(list, words) { small.stop(); for (const one of list) { c[one + "_amt"].setScaledValue(0); c[one + "_by"].setScaledValue(0); } say(words); }
+at("resets").append(key("Reset Mod", () => letGoOfAll(sends, "Nothing moves the matrix's knobs now"), "Turns off the matrix's sixteen small knobs. Its knobs, and what it is patched to, stay as they are"));
 
 // Another part in a slot. Each part keeps its own settings for when it comes back, and nothing is left moving a dial that is now something else.
 const kept = {}, ofSlot = slot => [...FOUR.flatMap(k => ["", "_amt", "_by"].map(end => id(slot, "d" + (k + 1)) + end)), id(slot, "sw"), ...(slot > 3 ? [id(slot, "sync")] : [])];
@@ -565,6 +615,7 @@ function load(kept) {
   ALL.forEach(slot => { const n = PARTS[SLOTS[slot]].findIndex(p => p.id === rack.parts[slot]); c[id(slot, "part")].setScaledValue(n < 0 ? startAt(slot) : n); });
   for (const one of SAVED) if (!/_part$|_amt$|_by$/.test(one)) c[one].setScaledValue(set[one]);
   for (const one of smallSpec.moved) { small.stop(); c[one + "_by"].setScaledValue(set[one + "_by"]); c[one + "_amt"].setScaledValue(set[one + "_amt"]); }
+  if (rack.set.col1_source_at === undefined) for (const one of USERS) placeOf(one);   // a rack from before there were any
   // Changing what a crossing carries turns it down, so the matrix's knobs come last.
   for (const one of SAVED) if (/^col\d_row\d$/.test(one)) c[one].setScaledValue(set[one]);
   busy = false; window.rackLoads(false);
@@ -602,13 +653,17 @@ c.power.valueChangedEvent.addListener(() => { soundKey.textContent = c.power.isO
 const startBuiltIn = () => { load(fresh); say("The built-in start: a plucked riff. Turn up the matrix to send it through the effects"); };
 const startAgain = () => { if (!racks.init) return startBuiltIn(); load(racks.init); say("A new rack, from your init"); };
 const newKey = key("New rack", e => e.shiftKey ? startBuiltIn() : startAgain(), "Starts again from your init. Shift and click for the built-in start");
-const initKey = key("Save as init", () => { racks.init = wrap(); const isKept = store.set(racks); if (isKept) saved(initKey); say(isKept ? "Saved as your init: New rack starts here" : NOT_KEPT); }, "Keeps what is on the panel as your init, which is what New rack starts from");
+const initKey = longKey("Save as init", () => { racks.init = wrap(); const isKept = store.set(racks); if (isKept) saved(initKey); say(isKept ? "Saved as your init: New rack starts here" : NOT_KEPT); }, "Hold it down to keep what is on the panel as your init, which is what New rack starts from");
 initKey.classList.add("rk-init");
 at("topLeft").append(newKey, initKey);
 const clockBox = make("div", "rk-clock own-box"); clockBox.append(make("b"), make("span", "", "BPM"));
 const tempo = pot("tempo", false), volume = pot("volume", false), outJack = make("div", "rk-jack"); outJack.append(make("i"), make("span", "", "In"));
 { const head = make("div", "rk-under"); head.style.alignSelf = "stretch"; head.append(make("span", "", "Output"), outJack); const two = make("div", "rk-two"); two.append(clockBox, volume.el); at("out").append(head, two); }
 grid.target("out_in", outJack, () => {});
+// Drift, beside the matrix.
+const drift = pot("drift_speed", false, 78), driftJack = make("div", "rk-jack");
+{ driftJack.append(make("i"), make("span", "", "Out")); driftJack.title = "Lit by what comes out"; const head = make("div", "rk-drifthead"); head.append(make("span", "", "Drift"), driftJack); at("driftBox").append(head, drift.el); small.out(driftJack, "from_6"); }
+const wanders = () => { const d = DRIFT_SPEED(); drift.value.textContent = d.words(d.at(c.drift_speed.getNormalisedValue())); }; c.drift_speed.valueChangedEvent.addListener(wanders); wanders();
 const loud = () => { volume.value.textContent = c.volume.text(); }; c.volume.valueChangedEvent.addListener(loud); loud();
 const boss = make("div", "rk-boss"); boss.append(make("i"), make("span")); at("out").querySelector(".rk-under").after(boss);
 const pace = () => {
@@ -626,6 +681,16 @@ function follow(when = performance.now()) {
   if (bpm === drumsBpm) return;
   const was = drumsBpm; drumsBpm = bpm; pace(); lengths();
   if (!was !== !bpm) say(bpm ? "Following the drums" : `The drums stopped. Back on its own Tempo, ${beatsPerMinute()}`);
+}
+
+// A small knob's ring glows as far as its mover has got at its own place in the round.
+const rings = smallSpec.moved.map(one => document.querySelector(`.small-knob[data-param="${one}_amt"]`));
+function glow(felt) {
+  smallSpec.moved.forEach((one, k) => {
+    if (!small.moves(one)) return;
+    const v = felt[k], much = (movers[small.by(one) - 1].rests ? Math.abs(v) : 0.5 + 0.5 * v).toFixed(1), el = rings[k];
+    if (el.dataset.glow !== much) { el.dataset.glow = much; el.style.setProperty("--small-glow", much); }
+  });
 }
 
 // ---- The controllers. They go by slot, so nothing on them changes when a part does.
@@ -719,20 +784,20 @@ function hear(e) {
 
 // ---- The glass: the rack as it is wired now.
 const redraw = () => Lab.inTurn(at("flow"), draw), glass = at("flow").getContext("2d"), LINE = 'px "Barlow Semi Condensed", sans-serif';
-const spots = [130, 408, 686, 964, 1242].map(x => [x, 196]), feet = [[408, 396], [964, 396]];
+const spots = [130, 408, 686, 964, 1242].map(x => [x, 196]), feet = [[408, 396], [964, 396], [686, 396]];
 function draw() {
-  const g = glass, sounds = live?.levels ?? [0, 0, 0, 0, 0], mv = live?.movers ?? [0, 0];
+  const g = glass, sounds = live?.levels ?? [0, 0, 0, 0, 0], mv = live?.movers ?? [0, 0, 0];
   g.clearRect(0, 0, 1372, 496); g.lineCap = "round"; g.textAlign = "center";
   // Every send that is turned up: over the top going on, underneath coming back.
-  const sent = {}, blue = new Set(), turned = {};
+  const sent = {}, blue = new Set(), turned = {}, boxAt = to => to < 4 ? to || 4 : (to < 20 ? 0 : 1) + Math.floor((to - 4) / 4);   // 0 to 3 a sound's box, 4 the output, 5 and 6 the movers'
   FOUR.forEach(col => FOUR.forEach(row => {
     const one = `col${col + 1}_row${row + 1}`, isMoved = small.moves(one), amount = isMoved && live?.sends ? live.sends[4 * row + col] : c[one].getScaledValue(); if (amount < 0.005 && !isMoved) return;
     const from = c[`col${col + 1}_source`].getScaledValue(), to = c[`row${row + 1}_target`].getScaledValue();
     if (from < 4 && to < 4) sent[from + ">" + (to || 4)] = Math.max(amount, sent[from + ">" + (to || 4)] ?? 0);
-    else blue.add(from + ">" + (to < 4 ? to || 4 : Math.floor((to - 4) / 4)));
-    if (isMoved) blue.add(3 + small.by(one) + ">" + (to < 4 ? to || 4 : Math.floor((to - 4) / 4)));
+    else blue.add(from + ">" + boxAt(to));
+    if (isMoved) blue.add(3 + small.by(one) + ">" + boxAt(to));
   }));
-  for (const one of smallSpec.moved) if (!isSend(one) && small.moves(one)) blue.add(3 + small.by(one) + ">" + (Number(one[1]) - 1));
+  for (const one of smallSpec.moved) if (!isSend(one) && small.moves(one)) blue.add(3 + small.by(one) + ">" + boxAt(4 * Number(one[1])));
   const spotOf = k => k < 4 ? spots[k] : feet[k - 4];
   for (const [path, amount] of Object.entries(sent)) {
     const [a, b] = path.split(">").map(Number), [x1, y] = spots[a], [x2] = spots[b], far = b - a, bright = 0.35 + 0.65 * (sounds[a] ?? 0);
@@ -745,9 +810,8 @@ function draw() {
   }
   g.setLineDash([4, 14]); g.lineWidth = 6;
   for (const path of blue) {
-    const [a, b] = path.split(">").map(Number), [x1, y1] = spotOf(a), [x2, y2] = b === 4 && a < 6 ? spots[4] : spotOf(b), v = a < 4 ? sounds[a] : Math.abs(mv[a - 4]);
-    const onto = b === 4 && ![...blue].length ? spotOf(b) : [x2, y2];
-    g.strokeStyle = `rgba(95,208,234,${0.4 + 0.6 * v})`; g.beginPath(); g.moveTo(x1, y1 - (a > 3 ? 34 : -38)); g.lineTo(onto[0] + (a > 3 && onto[1] > 300 ? (a === 4 ? -112 : 112) : 0), onto[1] + (onto[1] > 300 ? 0 : 42)); g.stroke();
+    const [a, b] = path.split(">").map(Number), [x1, y1] = spotOf(a), onto = b < 5 ? spots[b] : feet[b - 5], v = a < 4 ? sounds[a] : Math.abs(mv[a - 4]);
+    g.strokeStyle = `rgba(95,208,234,${0.4 + 0.6 * v})`; g.beginPath(); g.moveTo(x1, y1 - (a > 3 ? 34 : -38)); g.lineTo(onto[0] + (a > 3 && onto[1] > 300 ? Math.sign(x1 - onto[0]) * 112 : 0), onto[1] + (onto[1] > 300 ? 0 : 42)); g.stroke();
   }
   g.setLineDash([]);
   const node = ([x, y], text, level, colour, high) => {
@@ -756,7 +820,7 @@ function draw() {
     g.fillStyle = "#f6ead0"; g.font = "600 36" + LINE; g.fillText(text, x, y + 11);
   };
   FOUR.forEach(k => node(spots[k], called(k), sounds[k], now(k).id === "empty" ? "#5d574a" : "#ff9a3c", 76)); node(spots[4], "Output", sounds[4], "#e9dcc0", 76);
-  [4, 5].forEach(k => node(feet[k - 4], called(k), now(k).rests ? unit(mv[k - 4]) : 0.5 + 0.5 * mv[k - 4], "#5fd0ea", 68));
+  [4, 5].forEach(k => node(feet[k - 4], called(k), now(k).rests ? unit(mv[k - 4]) : 0.5 + 0.5 * mv[k - 4], "#5fd0ea", 68)); node(feet[2], "Drift", 0.5 + 0.5 * mv[2], "#5fd0ea", 68);
   const asking = waiting() || grid?.asking?.().replace("click what it should move", "touch or click where it should go") || small?.asking?.().replace(/(\d+) dials/, "$1 things"), silent = c.col1_row1 && !Object.keys(sent).some(p => p.endsWith(">4"));
   const line = asking || (performance.now() - saidAt < 4500 ? said : !songPlays && (now(4).plays || now(5).plays) ? "Press play in Bitwig: Melody plays with the song" : silent ? "Nothing is sent to the output. Turn up a knob on the matrix's top row" : now(0).struck && live && !now(4).plays && !now(5).plays && live.levels[0] < 0.01 ? "Voice waits for a note. Press Strike, or put Melody in box 5 or 6" : live?.unheard ? "Put Input in the source slot to hear what is coming in" : "");
   g.font = "600 34" + LINE; g.fillStyle = asking ? "#ffb53a" : "#d9ccb0"; g.fillText(line, 686, 472);

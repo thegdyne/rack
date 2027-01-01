@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Rack.h"
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <optional>
@@ -9,6 +10,8 @@
 //
 //   Another part in a box starts with its own settings, or those it had when it was last in that box. A matrix row on one of the old part's dials is unplugged.
 //   A switch that makes a dial something else (Echo's Time in seconds, or as a note length) gives it a setting of its own for each.
+//
+//   Something given to another mover takes the first free place in that one's round, and keeps it.
 //
 // A project that opens brings its own settings, so nothing moves then: tell it with loaded(), or with loading() while a rack's settings arrive.
 namespace capsule
@@ -36,6 +39,7 @@ public:
     {
         auto c = asked;
         if (! isLoaded.exchange (false) && ! isLoading.load())
+        {
             for (std::size_t q = 0; q < Controls::boxes; ++q)
             {
                 if (c.part[q] != known.part[q])
@@ -43,6 +47,8 @@ public:
                 else
                     turn (q, c);
             }
+            place (c);
+        }
         known = c;
         return c;
     }
@@ -56,7 +62,7 @@ private:
         int way = 0;
         bool inTime = false;
     };
-    static std::size_t at (int part) noexcept { return static_cast<std::size_t> (std::clamp (part, 0, static_cast<int> (mostParts) - 1)); }
+    static std::size_t at (int part, std::size_t of = mostParts) noexcept { return static_cast<std::size_t> (std::clamp (part, 0, static_cast<int> (of) - 1)); }
 
     void exchange (std::size_t q, Controls& c) noexcept
     {
@@ -95,6 +101,43 @@ private:
                 kept[k][static_cast<std::size_t> (was[k].which)] = known.dial[q][k];
                 c.dial[q][k] = kept[k][static_cast<std::size_t> (is[k].which)].value_or (is[k].start);
             }
+    }
+
+    // Everything a mover can be given to: which mover has it, 0 to 2, or -1, and its place. The 24 dials, the matrix's 16 knobs, its 4 columns.
+    static constexpr std::size_t users = 44;
+    static int moverOf (const Controls& c, std::size_t user) noexcept
+    {
+        return user < 24 ? c.by[user / 4][user % 4] - 1 : user < 40 ? c.sendBy[(user - 24) / 4][user % 4] - 1 : std::max (-1, c.source[user - 40] - 4);
+    }
+    template <typename C>
+    static auto& placeIn (C& c, std::size_t user) noexcept
+    {
+        return user < 24 ? c.at[user / 4][user % 4] : user < 40 ? c.sendAt[(user - 24) / 4][user % 4] : c.columnAt[user - 40];
+    }
+    void place (Controls& c) noexcept
+    {
+        // Those of a box with another part in it are new to their movers, even if they have the same as the old part's.
+        const auto isNew = [&] (std::size_t user) { return moverOf (c, user) != moverOf (known, user) || (user < 24 && c.part[user / 4] != known.part[user / 4]); };
+        std::array<bool, users> placed {};
+        for (std::size_t user = 0; user < users; ++user)
+            placed[user] = ! isNew (user);
+        for (std::size_t user = 0; user < users; ++user)
+        {
+            if (placed[user])
+                continue;
+            placed[user] = true;
+            const auto mover = moverOf (c, user);
+            std::array<int, 16> taken {};
+            auto others = 0;
+            for (std::size_t other = 0; mover >= 0 && other < users; ++other)
+                if (other != user && placed[other] && moverOf (c, other) == mover)
+                {
+                    ++others;
+                    ++taken[at (placeIn (c, other), 16)];
+                }
+            const auto free = std::find (taken.begin(), taken.end(), 0);
+            placeIn (c, user) = mover < 0 ? 0 : free == taken.end() ? others % 16 : static_cast<int> (free - taken.begin());
+        }
     }
 
     Controls known;

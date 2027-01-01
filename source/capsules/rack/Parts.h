@@ -24,6 +24,7 @@
 #include <cstdint>
 #include <memory>
 #include <numbers>
+#include <optional>
 
 // What can be in a box. Each is what the page's make() does (sketch/rack.html), with the same block of the library. Its dials, where they start and how far
 // movement goes are the page's own, in PartTable.h.
@@ -431,6 +432,9 @@ public:
 
 // ---- Movers. One step for each frame: -1 to 1, or 0 to 1 for one that rests at 0.
 
+// Everything one mover moves is spread round its cycle: the first at 0, the next half way round, then the quarters, then the gaps.
+inline constexpr std::array<double, 16> roundPlaces { 0.0, 0.5, 0.25, 0.75, 0.125, 0.625, 0.375, 0.875, 0.0625, 0.5625, 0.3125, 0.8125, 0.1875, 0.6875, 0.4375, 0.9375 };
+
 class Mover
 {
 public:
@@ -440,6 +444,8 @@ public:
     virtual ~Mover() = default;
     virtual void prepare (double rate) = 0;
     virtual double run (const Told&) noexcept = 0;
+    // Its value at another place in its round, 0 to 15, as run left it. One that has no cycle is the same all round.
+    [[nodiscard]] virtual std::optional<double> at (std::size_t) const noexcept { return std::nullopt; }
     [[nodiscard]] virtual const Notes* notes() const noexcept { return nullptr; }
 };
 
@@ -447,28 +453,38 @@ class Lfo final : public Mover
 {
 public:
     void prepare (double newRate) override { rate = newRate; }
-    double run (const Told& t) noexcept override { return held (wave (t) * t.dial[3] + either (t.dial[2])); }
-
-private:
-    double wave (const Told& t) noexcept
+    double run (const Told& t) noexcept override
     {
         static constexpr std::array lengths { 16.0, 8.0, 4.0, 2.0, 1.0, 0.5, 1.0 / 3.0, 0.25, 1.0 / 6.0, 0.125, 0.0625, 0.03125 };   // 4 bars to 1/128, in quarter notes
         if (t.inTime)
             turns = (*t.ticks)[0].beat / lengths[index (std::min (11, static_cast<int> (12.0 * t.dial[0])))];
         else
             turns += times (0.01, 100.0, t.dial[0]) * frame / rate;
-        const auto whole = std::floor (turns), p = turns - whole, mid = 0.5 + 0.48 * either (t.dial[1]);
+        way = t.way;
+        skew = either (t.dial[1]);
+        offset = either (t.dial[2]);
+        amount = t.dial[3];
+        return held (wave (0) * amount + offset);
+    }
+    std::optional<double> at (std::size_t place) const noexcept override { return held (wave (place) * amount + offset); }
+
+private:
+    double wave (std::size_t place) const noexcept
+    {
+        // Random steps together everywhere, or it would lose the time, each to a level of its own.
+        const auto there = turns - (way == 3 ? 0.0 : roundPlaces[place]), whole = std::floor (there), p = there - whole, mid = 0.5 + 0.48 * skew;
         const auto lean = p < mid ? 0.5 * p / mid : 0.5 + 0.5 * (p - mid) / (1.0 - mid);
-        if (t.way == 3)
+        if (way == 3)
         {
-            auto x = (static_cast<std::uint32_t> (static_cast<std::int64_t> (whole)) + 77u) * 0x9e3779b1u;
+            auto x = (static_cast<std::uint32_t> (static_cast<std::int64_t> (whole)) + 77u + 1009u * static_cast<std::uint32_t> (place)) * 0x9e3779b1u;
             x = (x ^ (x >> 16)) * 0x85ebca6bu;
             x = (x ^ (x >> 13)) * 0xc2b2ae35u;
             return static_cast<double> (x ^ (x >> 16)) / 2147483648.0 - 1.0;
         }
-        return t.way == 0 ? std::sin (2.0 * std::numbers::pi * lean) : t.way == 1 ? 1.0 - 2.0 * std::abs (2.0 * lean - 1.0) : lean < 0.5 ? 1.0 : -1.0;
+        return way == 0 ? std::sin (2.0 * std::numbers::pi * lean) : way == 1 ? 1.0 - 2.0 * std::abs (2.0 * lean - 1.0) : lean < 0.5 ? 1.0 : -1.0;
     }
-    double rate = 48000.0, turns = 0.0;
+    double rate = 48000.0, turns = 0.0, skew = 0.0, offset = 0.0, amount = 0.0;
+    int way = 0;
 };
 
 // Up, and back down. Cycle goes round by itself, Input is set off by what comes in, Other by the other mover.
@@ -524,7 +540,29 @@ public:
         swing (times (0.03, 3.0, t.dial[0]), std::min (48.0, 28.0 + 14.0 * t.dial[1]));
         flicker.set ({ 0.0, 1.0 });
         flicker.advance (frame / rate);
-        return held (t.dial[3] * (rounded (static_cast<double> (chaos.sources()[0])) + t.dial[2] * flicker.now()));
+        amount = t.dial[3];
+        shaken = t.dial[2] * flicker.now();
+        return *at (0);
+    }
+    // Its two sides are its usual swing, and how high up its wings it is, which has nothing to do with which wing. (Lorenz's x and y go nearly together.)
+    std::optional<double> at (std::size_t place) const noexcept override
+    {
+        const auto now = chaos.sources();
+        const auto turn = 2.0 * std::numbers::pi * roundPlaces[place];
+        return held (amount * (static_cast<double> (now[0]) * std::cos (turn) + static_cast<double> (now[2]) * std::sin (turn) + shaken));
+    }
+    // The one that is always there has a Speed and nothing else, and starts well away from one in a box, or at the same Speed they would be the same.
+    void prepareAlone (double newRate)
+    {
+        prepare (newRate);
+        for (int i = 0; i < 900; ++i)
+            swing (3.7, 28.0);
+        amount = 1.0;
+    }
+    double runAlone (double speed) noexcept
+    {
+        swing (times (0.03, 3.0, speed), 28.0);
+        return *at (0);
     }
 
 private:
@@ -536,6 +574,7 @@ private:
     double rate = 48000.0;
     rumination::Lorenz chaos;
     rumination::Wander flicker;
+    double amount = 0.0, shaken = 0.0;
 };
 
 class Follower final : public Mover

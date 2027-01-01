@@ -42,6 +42,7 @@
   .rk-key:hover { background: linear-gradient(#4a4337, #2e2921); }
   .rk-key:focus-visible, .v-name:focus-visible { outline: 3px solid #ffb53a; outline-offset: 2px; }
   .rk-key.rk-on { background: linear-gradient(#ffd08a, #ffab3d); color: #2a1605; }
+  .rk-key.rk-filling { background: linear-gradient(#ffd08a, #ffab3d) no-repeat left / 100% 100%, linear-gradient(#3a332b, #1d1915); animation: rk-fill 0.8s linear; } @keyframes rk-fill { from { background-size: 0 100%, auto; } }
   .rk-body { display: flex; align-items: center; flex: 1; }
   .rk-resets { display: flex; gap: 6px; } .rk-resets .rk-key { height: 32px; padding: 0 10px; }
   .rk-pots { display: flex; flex: 1; justify-content: flex-start; gap: 2px; min-height: 176px; align-items: center; }
@@ -437,6 +438,15 @@ function pot(one, hasSmall, BIG = 92) {
   if (hasSmall) small.beside(face, one, BIG, box, { x, y, half });
   return { el, word, value, to: slot.to, front };
 }
+// One that replaces something for good: held down until it has filled. A click only says so.
+function longKey(text, done, help) {
+  const el = key(text, () => {}, help); let wait = 0;
+  const stop = () => { if (!wait) return; clearTimeout(wait); wait = 0; el.classList.remove("rk-filling"); say(`Hold ${text} until it fills. A click changes nothing`); };
+  const start = () => { if (wait) return; el.classList.add("rk-filling"); wait = setTimeout(() => { wait = 0; el.classList.remove("rk-filling"); done(); }, 800); };
+  el.addEventListener("pointerdown", e => { if (!e.button) start(); }); for (const one of ["pointerup", "pointerleave", "pointercancel", "blur"]) el.addEventListener(one, stop);
+  el.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) start(); }); el.addEventListener("keyup", stop);
+  return el;
+}
 function key(text, press, help = "") { const el = make("button", "rk-key", text); el.type = "button"; el.title = help; el.addEventListener("click", press); return el; }
 
 // The drums' clock, when it is playing: the whole rack follows it, and Tempo is what it goes back to. LATE is how long after its note is sent the
@@ -647,7 +657,7 @@ c.power.valueChangedEvent.addListener(() => { soundKey.textContent = c.power.isO
 const startBuiltIn = () => { load(fresh); say("The built-in start: a plucked riff. Turn up the matrix to send it through the effects"); };
 const startAgain = () => { if (!racks.init) return startBuiltIn(); load(racks.init); say("A new rack, from your init"); };
 const newKey = key("New rack", e => e.shiftKey ? startBuiltIn() : startAgain(), "Starts again from your init. Shift and click for the built-in start");
-const initKey = key("Save as init", () => { racks.init = wrap(); const isKept = store.set(racks); if (isKept) saved(initKey); say(isKept ? "Saved as your init: New rack starts here" : NOT_KEPT); }, "Keeps what is on the panel as your init, which is what New rack starts from");
+const initKey = longKey("Save as init", () => { racks.init = wrap(); const isKept = store.set(racks); if (isKept) saved(initKey); say(isKept ? "Saved as your init: New rack starts here" : NOT_KEPT); }, "Hold it down to keep what is on the panel as your init, which is what New rack starts from");
 initKey.classList.add("rk-init");
 at("topLeft").append(soundKey, newKey, initKey);
 const tempo = pot("tempo", false), volume = pot("volume", false), outJack = make("div", "rk-jack"); outJack.append(make("i"), make("span", "", "In"));
@@ -852,10 +862,11 @@ function sent(s, b, before, i, into) {
 }
 
 // The Drift that is always there. It starts well away from one in a box, or at the same Speed they would be the same.
-function driftBy(lab) { const o = lab.lorenz(), speed = DRIFT_SPEED(); for (let i = 0; i < 900; i++) o.run(3.7, 0); let q = [0, 0]; const at = place => held(aside(...q, place)); return { at, run(v) { q = sides(o.run(speed.at(v), 0)); return at(0); } }; }
+function driftBy(lab) { const o = lab.lorenz(), speed = DRIFT_SPEED(); let q; for (let i = 0; i < 900; i++) q = sides(o.run(3.7, 0)); const at = place => held(aside(...q, place)); return { at, run(v) { q = sides(o.run(speed.at(v), 0)); return at(0); } }; }
 
 function setup(lab, rate) {
-  return { lab, rate, clock: lab.clock(), power: 0, volume: 0.8, movers: [0, 0, 0], drift: driftBy(lab), felt: new Float32Array(40), places: new Float32Array(4 + 24).fill(1), levels: new Float32Array(5), hears: { input: 0, source: 0, output: 0 }, ears: { input: hearing(rate), source: hearing(rate), output: hearing(rate) }, gate: new Float32Array(4).fill(1), gateTo: new Float32Array(4),
+  const drift = driftBy(lab);
+  return { lab, rate, clock: lab.clock(), power: 0, volume: 0.8, movers: [0, 0, drift.at(0)], drift, felt: new Float32Array(40), places: new Float32Array(4 + 24).fill(1), levels: new Float32Array(5), hears: { input: 0, source: 0, output: 0 }, ears: { input: hearing(rate), source: hearing(rate), output: hearing(rate) }, gate: new Float32Array(4).fill(1), gateTo: new Float32Array(4),
     gains: new Float32Array(16), wanted: new Float32Array(16), open: new Uint8Array(16), moves: new Uint8Array(16), sends: new Float32Array(16), push: new Float32Array(28), out: stereo(), heard: stereo(), into: stereo(), quiet: 0, at: 0, note: 1, up: 0, strike: 0, isHeld: false, holds: Math.exp(-1 / (0.45 * rate)), lets: Math.exp(-1 / (0.09 * rate)), waits: new Float32Array(20), waitsTo: new Float32Array(20),
     slots: SLOTS.map(() => ({ part: null, box: null, fade: 0, v: [0, 0, 0, 0], pushes: [0, 0, 0, 0], sw: 0, was: false, awake: 10, sound: stereo(), left: new Float32Array(1024), right: new Float32Array(1024), offL: 0, offR: 0 })) };
 }

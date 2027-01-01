@@ -32,7 +32,7 @@ inline constexpr std::array<params::FloatParameter, boxes * dialsInBox> dials {
 inline constexpr std::array<params::FloatParameter, boxes * dialsInBox> amounts { RACK_SMALLS (1), RACK_SMALLS (2), RACK_SMALLS (3), RACK_SMALLS (4), RACK_SMALLS (5), RACK_SMALLS (6) };
 #undef RACK_SMALLS
 #undef RACK_SMALL
-#define RACK_BY(n, k) params::SteppedParameter { "s" #n "_d" #k "_by", "Box " #n " dial " #k " moved by", { "Nothing", "Box 5", "Box 6" }, 3, 0, 1 }
+#define RACK_BY(n, k) params::SteppedParameter { "s" #n "_d" #k "_by", "Box " #n " dial " #k " moved by", { "Nothing", "Box 5", "Box 6", "Drift" }, 4, 0, 1 }
 #define RACK_BYS(n) RACK_BY (n, 1), RACK_BY (n, 2), RACK_BY (n, 3), RACK_BY (n, 4)
 inline constexpr std::array<params::SteppedParameter, boxes * dialsInBox> movedBy { RACK_BYS (1), RACK_BYS (2), RACK_BYS (3), RACK_BYS (4), RACK_BYS (5), RACK_BYS (6) };
 #undef RACK_BYS
@@ -50,14 +50,14 @@ inline constexpr std::array<params::FloatParameter, lines * lines> sends { RACK_
 inline constexpr std::array<params::FloatParameter, lines * lines> sendAmounts { RACK_ROW (1), RACK_ROW (2), RACK_ROW (3), RACK_ROW (4) };
 #undef RACK_ROW
 #undef RACK_MOVED
-#define RACK_MOVED_BY(col, row) params::SteppedParameter { "col" #col "_row" #row "_by", "Column " #col " to row " #row " moved by", { "Nothing", "Box 5", "Box 6" }, 3, 0, 1 }
+#define RACK_MOVED_BY(col, row) params::SteppedParameter { "col" #col "_row" #row "_by", "Column " #col " to row " #row " moved by", { "Nothing", "Box 5", "Box 6", "Drift" }, 4, 0, 1 }
 #define RACK_ROW(row) RACK_MOVED_BY (1, row), RACK_MOVED_BY (2, row), RACK_MOVED_BY (3, row), RACK_MOVED_BY (4, row)
 inline constexpr std::array<params::SteppedParameter, lines * lines> sendMovedBy { RACK_ROW (1), RACK_ROW (2), RACK_ROW (3), RACK_ROW (4) };
 #undef RACK_ROW
 #undef RACK_MOVED_BY
 
 // What feeds each column, and where each row goes: the page's two lists, in its order.
-#define RACK_SOURCE(n, start) params::SteppedParameter { "col" #n "_source", "Column " #n " from", { "Box 1", "Box 2", "Box 3", "Box 4", "Box 5", "Box 6" }, 6, start, 1 }
+#define RACK_SOURCE(n, start) params::SteppedParameter { "col" #n "_source", "Column " #n " from", { "Box 1", "Box 2", "Box 3", "Box 4", "Box 5", "Box 6", "Drift" }, 7, start, 1 }
 inline constexpr std::array<params::SteppedParameter, lines> sources { RACK_SOURCE (1, 0), RACK_SOURCE (2, 1), RACK_SOURCE (3, 2), RACK_SOURCE (4, 3) };
 #undef RACK_SOURCE
 #define RACK_DIALS(n) "Box " #n " dial 1", "Box " #n " dial 2", "Box " #n " dial 3", "Box " #n " dial 4"
@@ -67,6 +67,22 @@ inline constexpr std::array<params::SteppedParameter, lines> sources { RACK_SOUR
 inline constexpr std::array<params::SteppedParameter, lines> targets { RACK_TARGET (1, 0), RACK_TARGET (2, 1), RACK_TARGET (3, 2), RACK_TARGET (4, 3) };
 #undef RACK_TARGET
 #undef RACK_DIALS
+
+// Where each thing a mover is given to stands in that mover's round, so they don't all move together (Rack.h, moverAt): the dials, the matrix's knobs, its columns.
+#define RACK_AT(id, name) params::SteppedParameter { id "_at", name " place", \
+    { "0 deg", "180 deg", "90 deg", "270 deg", "45 deg", "225 deg", "135 deg", "315 deg", "22.5 deg", "202.5 deg", "112.5 deg", "292.5 deg", "67.5 deg", "247.5 deg", "157.5 deg", "337.5 deg" }, 16, 0, 1 }
+#define RACK_DIAL_AT(n, k) RACK_AT ("s" #n "_d" #k, "Box " #n " dial " #k)
+#define RACK_BOX_AT(n) RACK_DIAL_AT (n, 1), RACK_DIAL_AT (n, 2), RACK_DIAL_AT (n, 3), RACK_DIAL_AT (n, 4)
+inline constexpr std::array<params::SteppedParameter, boxes * dialsInBox> placesOfDials { RACK_BOX_AT (1), RACK_BOX_AT (2), RACK_BOX_AT (3), RACK_BOX_AT (4), RACK_BOX_AT (5), RACK_BOX_AT (6) };
+#undef RACK_BOX_AT
+#undef RACK_DIAL_AT
+#define RACK_SEND_AT(col, row) RACK_AT ("col" #col "_row" #row, "Column " #col " to row " #row)
+#define RACK_ROW(row) RACK_SEND_AT (1, row), RACK_SEND_AT (2, row), RACK_SEND_AT (3, row), RACK_SEND_AT (4, row)
+inline constexpr std::array<params::SteppedParameter, lines * lines> placesOfSends { RACK_ROW (1), RACK_ROW (2), RACK_ROW (3), RACK_ROW (4) };
+#undef RACK_ROW
+#undef RACK_SEND_AT
+inline constexpr std::array<params::SteppedParameter, lines> placesOfColumns { RACK_AT ("col1_source", "Column 1"), RACK_AT ("col2_source", "Column 2"), RACK_AT ("col3_source", "Column 3"), RACK_AT ("col4_source", "Column 4") };
+#undef RACK_AT
 
 // What is in each box, in the page's order, so a saved rack can be read. Add new ones at the end.
 inline constexpr std::array<params::SteppedParameter, boxes> parts {
@@ -117,7 +133,10 @@ constexpr auto joined (const std::array<Parameter, sizes>&... lists)
 }
 inline constexpr std::array<params::FloatParameter, 1> master { params::FloatParameter { "volume", "Volume", 0.0f, 1.0f, 0.8f, 1.0f, "", 1 } };
 inline constexpr const auto& volume = master[0];
-inline constexpr auto floats = detail::joined (master, dials, amounts, sends, riffs, sendAmounts);
-inline constexpr auto stepped = detail::joined (parts, switches, timings, sources, targets, movedBy, sendMovedBy);
+// The Drift that is always there, beside the matrix.
+inline constexpr std::array<params::FloatParameter, 1> always { params::FloatParameter { "drift_speed", "Drift speed", 0.0f, 1.0f, 0.5f, 1.0f, "", 1 } };
+inline constexpr const auto& driftSpeed = always[0];
+inline constexpr auto floats = detail::joined (master, dials, amounts, sends, riffs, sendAmounts, always);
+inline constexpr auto stepped = detail::joined (parts, switches, timings, sources, targets, movedBy, sendMovedBy, placesOfDials, placesOfSends, placesOfColumns);
 inline constexpr auto bools = detail::joined (buttons);
 }

@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <optional>
+#include <string_view>
 #include <random>
 #include <thread>
 
@@ -386,6 +387,77 @@ TEST_CASE ("Rack: a send on a dial that has gone lets go of its small knob as we
     CHECK (near (w.values["col1_row3_by"], 0.0));
     CHECK (near (w.values["col1_row2_amt"], -0.4));   // that row still goes where it went
     CHECK (near (w.values["col1_row2_by"], 1.0));
+}
+
+TEST_CASE ("Rack: each thing given to a mover takes the first free place in its round, and keeps it", "[rack][spread]")
+{
+    Whole w;
+    w.run();
+    const auto give = [&] (const char* user, float mover) {
+        w.values[std::string (user) + "_by"] = mover;
+        w.values[std::string (user) + "_amt"] = mover > 0.0f ? 0.5f : 0.0f;
+        w.run();
+    };
+    const auto at = [&] (const char* user) { return std::lround (w.values[std::string (user) + "_at"]); };
+    give ("s2_d1", 3.0f);
+    give ("s3_d1", 3.0f);
+    give ("col1_row2", 3.0f);
+    give ("s4_d1", 1.0f);   // another mover has a round of its own
+    CHECK (at ("s2_d1") == 0);
+    CHECK (at ("s3_d1") == 1);
+    CHECK (at ("col1_row2") == 2);
+    CHECK (at ("s4_d1") == 0);
+    w.values["col4_source"] = 6.0f;   // the same Drift, feeding a column
+    w.run();
+    CHECK (at ("col4_source") == 3);
+    give ("s3_d1", 0.0f);
+    CHECK (at ("col1_row2") == 2);   // nothing else shifts
+    give ("s4_d2", 3.0f);
+    CHECK (at ("s4_d2") == 1);   // the place that came free
+    // Another part in the box: what it brings back is placed again, clear of what came meanwhile.
+    w.values["s2_part"] = 4.0f;
+    w.run();
+    give ("s3_d2", 3.0f);
+    CHECK (at ("s3_d2") == 0);
+    w.values["s2_part"] = 0.0f;
+    w.run();
+    CHECK (near (w.values["s2_d1_by"], 3.0));
+    CHECK (at ("s2_d1") == 4);
+    // Two in one block, and more than there are places.
+    w.values["s5_d1_by"] = w.values["s5_d2_by"] = 3.0f;
+    w.run();
+    CHECK (at ("s5_d1") == 5);
+    CHECK (at ("s5_d2") == 6);
+    for (const auto* p : capsule::param::stepped)
+        if (std::string_view (p->id).ends_with ("_by"))
+            w.values[p->id] = 3.0f;
+    w.run();
+    std::array<int, 16> used {};
+    for (const auto* p : capsule::param::stepped)
+        if (std::string_view (p->id).ends_with ("_at"))
+            ++used.at (static_cast<std::size_t> (std::lround (w.values[p->id])));
+    CHECK (std::none_of (used.begin(), used.end(), [] (int n) { return n == 0; }));
+}
+
+TEST_CASE ("Rack: an LFO moves two sends in turn, half a round apart", "[rack][spread]")
+{
+    const auto together = [] (float place) {
+        Player p;
+        for (const auto& [id, value] : std::map<std::string, float> { { "s5_part", 0.0f }, { "s5_sw", 0.0f }, { "s5_d1", 0.5f }, { "s5_d2", 0.5f }, { "s5_d3", 0.5f }, { "s5_d4", 1.0f }, { "col1_row2_amt", 1.0f }, { "col1_row2_by", 1.0f }, { "col1_row3_amt", 1.0f }, { "col1_row3_by", 1.0f }, { "col1_row3_at", place } })
+            p.values[id] = value;
+        auto same = 0.0, size = 0.0;
+        for (int i = 0; i < 1500; ++i)
+        {
+            p.run (i * 128.0 / rate * 2.0);
+            const auto a = p.rack.given()[28], b = p.rack.given()[32];
+            same += a * b;
+            size += a * a;
+        }
+        return same / size;
+    };
+    CHECK (together (0.0f) > 0.999);
+    CHECK (together (1.0f) < -0.98);
+    CHECK (std::abs (together (2.0f)) < 0.05);
 }
 
 TEST_CASE ("Rack: an older project's LFO keeps its speed", "[rack]")

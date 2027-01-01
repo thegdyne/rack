@@ -41,13 +41,16 @@ struct Controls
     double volume = 0.8;
     std::array<int, boxes> part { 2, 0, 2, 4, 4, 1 };     // what is in each box, in the order of PartTable.h
     Dials<double> dial {}, amount {};     // 0 to 1, -1 to 1
-    Dials<int> by {};                     // 0 for nothing, or a mover: 1 is box 5, 2 is box 6
+    Dials<int> by {};                     // 0 for nothing, or a mover: 1 is box 5, 2 is box 6, 3 is the Drift that is always there
+    Dials<int> at {};                     // its place in that mover's round, 0 to 15 (Parts.h, roundPlaces)
+    double driftSpeed = 0.5;
     std::array<std::array<double, four>, four> send {};   // [row][column]
     std::array<std::array<double, four>, four> sendAmount {};   // -1 to 1: its small knob
-    std::array<std::array<int, four>, four> sendBy {};    // as by
+    std::array<std::array<int, four>, four> sendBy {}, sendAt {};    // as by and at
     // Whether a mover has this send.
     [[nodiscard]] bool isMoved (std::size_t row, std::size_t col) const noexcept { return sendBy[row][col] > 0 && std::abs (sendAmount[row][col]) > 0.0; }
-    std::array<int, four> source { 0, 1, 2, 3 };          // a box, for each column
+    std::array<int, four> source { 0, 1, 2, 3 };          // a box, for each column, or 6 for the Drift
+    std::array<int, four> columnAt {};    // as at, for a column that a mover feeds
     std::array<int, four> target { 0, 1, 2, 3 };          // for each row: the output, the way in of box 2, 3 or 4, then every dial
     std::array<int, boxes> way {};        // the switches, 0 to 7
     std::array<bool, boxes> inTime {};    // the movers' other switch
@@ -71,7 +74,7 @@ class Rack
 {
 public:
     static constexpr int frame = parts::frame;
-    static constexpr std::size_t movers = 2, places = 28;
+    static constexpr std::size_t movers = 3, places = 28;   // movers: box 5, box 6, and the Drift that is always there
 
     Rack() = default;
     Rack (const Rack&) = delete;
@@ -85,6 +88,8 @@ public:
         rate = newRate;
         onFrames = notesOnFrames;
         each ([this] (auto& shelf) { shelf.make (rate); });
+        always = std::make_unique<parts::Drift>();
+        always->prepareAlone (rate);
         ticks = {};
         clock.prepare (rate);
         boxes = {};
@@ -101,7 +106,8 @@ public:
         gateTo.fill (1.0);
         push.fill (0.0);
         place.fill (1.0);
-        moved.fill (0.0);
+        moved = { 0.0, 0.0, *always->at (0) };
+        felt.fill (0.0);
         level.fill (0.0);
         entering.fill (0.0);
         hears = {};
@@ -145,6 +151,8 @@ public:
     [[nodiscard]] const std::array<double, 5>& levels() const noexcept { return level; }
     [[nodiscard]] const std::array<double, movers>& movement() const noexcept { return moved; }
     [[nodiscard]] const std::array<double, places>& reached() const noexcept { return place; }
+    // What each thing with a mover is given by it, -1 to 1, at its own place in the round: the 24 dials, the matrix's 16 knobs, its 4 columns.
+    [[nodiscard]] const std::array<double, 44>& given() const noexcept { return felt; }
     // Where the matrix's knobs are, with what a mover has done to them: columns 1 to 4 of row 1, then row 2.
     [[nodiscard]] const std::array<double, 16>& sending() const noexcept { return sendNow; }
     [[nodiscard]] const std::array<double, 3>& waysIn() const noexcept { return entering; }
@@ -279,7 +287,11 @@ private:
         follows.fill (0.002);
         push.fill (0.0);
         gateTo.fill (1.0);
-        const auto rests = [&] (std::size_t k) { return specOf (4 + k, c.part[4 + k]).rests; };
+        const auto rests = [&] (std::size_t k) { return k < 2 && specOf (4 + k, c.part[4 + k]).rests; };
+        felt.fill (0.0);
+        for (std::size_t col = 0; col < 4; ++col)
+            if (const auto a = std::clamp (c.source[col], 0, 6); a > 3)
+                felt[40 + col] = moverAt (index (a - 4), c.columnAt[col]);
         for (std::size_t row = 0; row < 4; ++row)
             for (std::size_t col = 0; col < 4; ++col)
             {
@@ -287,8 +299,10 @@ private:
                 // shut, or the paths kept in step with it would shift each time it came and went. And it keeps up with its mover: smoothed as for a hand, a
                 // fast LFO is lost.
                 const auto isMoved = c.isMoved (row, col);
-                const auto k = sendNow[4 * row + col] = isMoved ? unit (c.send[row][col] + c.sendAmount[row][col] * moved[index (std::min (c.sendBy[row][col], 2) - 1)]) : c.send[row][col];
-                const auto a = index (std::clamp (c.source[col], 0, 5)), b = index (std::clamp (c.target[row], 0, 27));
+                if (isMoved)
+                    felt[24 + 4 * row + col] = moverAt (index (std::min (c.sendBy[row][col], 3) - 1), c.sendAt[row][col]);
+                const auto k = sendNow[4 * row + col] = isMoved ? unit (c.send[row][col] + c.sendAmount[row][col] * felt[24 + 4 * row + col]) : c.send[row][col];
+                const auto a = index (std::clamp (c.source[col], 0, 6)), b = index (std::clamp (c.target[row], 0, 27));
                 if (b < 4 && a < 4 && (isMoved || k > 0.0))
                 {
                     isOpen[4 * b + a] = true;
@@ -300,14 +314,14 @@ private:
                 if (b < 4 && a < 4)
                     wanted[4 * b + a] += loudness (k);
                 else if (b < 4)
-                    gateTo[b] *= 1.0 - k * (1.0 - (rests (a - 4) ? moved[a - 4] : 0.5 + 0.5 * moved[a - 4]));
+                    gateTo[b] *= 1.0 - k * (1.0 - (rests (a - 4) ? felt[40 + col] : 0.5 + 0.5 * felt[40 + col]));
                 else
-                    push[b] += k * (a < 4 ? level[a] : moved[a - 4]);
+                    push[b] += k * (a < 4 ? level[a] : felt[40 + col]);
             }
         for (std::size_t q = 0; q < 6; ++q)
             for (std::size_t k = 0; k < 4; ++k)
-                if (const auto who = std::clamp (c.by[q][k], 0, 2); who > 0)
-                    push[4 + 4 * q + k] += c.amount[q][k] * moved[index (who - 1)];
+                if (const auto who = std::clamp (c.by[q][k], 0, 3); who > 0 && std::abs (c.amount[q][k]) > 0.0)
+                    push[4 + 4 * q + k] += c.amount[q][k] * (felt[4 * q + k] = moverAt (index (who - 1), c.at[q][k]));
 
         // When each box's sound gets there, and how long the others that meet it have to wait.
         std::array<double, 4> arrives {};
@@ -335,6 +349,7 @@ private:
             told.otherRests = rests (5 - q);
             moved[q - 4] = moverShelf[q - 4][index (boxes[q].part)].part->run (told);
         }
+        moved[2] = always->runAlone (c.driftSpeed);
         // The first Melody there is plays the source.
         const parts::Notes* playing = nullptr;
         for (const std::size_t q : { 5u, 4u })
@@ -377,6 +392,16 @@ private:
         }
         volumeTo = loudness (c.volume);
         loudestIn = loudestOut = 0.0f;
+    }
+
+    // A mover's value for what is at this place in its round, as the last frame left it.
+    [[nodiscard]] double moverAt (std::size_t which, int where) const noexcept
+    {
+        const auto turn = index (std::clamp (where, 0, 15));
+        if (turn == 0 || (which < 2 && boxes[4 + which].part < 0))
+            return moved[which];
+        const auto there = which < 2 ? moverShelf[which][index (boxes[4 + which].part)].part->at (turn) : always->at (turn);
+        return there.value_or (moved[which]);
     }
 
     // What is in the box, if that has changed: once the old one has faded out, the new one comes off the shelf. If it was in this box a moment ago and isn't made
@@ -665,7 +690,9 @@ private:
     std::array<float, 4> gate {};
     std::array<double, 4> gateTo {};
     std::array<double, 28> push {}, place {};
-    std::array<double, 2> moved {};
+    std::array<double, movers> moved {};
+    std::array<double, 44> felt {};
+    std::unique_ptr<parts::Drift> always;
     std::array<double, 5> level {};
     std::array<double, 3> entering {};
     Ear earIn, earSource, earOut;
