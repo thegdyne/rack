@@ -5,6 +5,9 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- `scripts/weight.sh` weighs a plugin while it plays, with its knobs turning, and in silence. Idle was too easy: Rack passed at 34% and took far more in use.
+- A plugin with many controls spends much less time finding their values (`engine/ControlValues.h`).
+- Library: a knob shows movement only while something moves it. `moved (null)` is "nothing moves this", and `?check` turns every control to look for a false mark. A target can say it has no mark of its own.
 - A capsule whose dials have changed what they mean can say what an older project's values are now (`bringUpToDate`). One without it is as it was.
 - `source/params/Params.h`: a stepped parameter can have 32 names, for Rack's rows of 28. It was 24.
 - Linux: what JUCE sends a panel is always sent whole. A signal half way through a picture lost the rest of it, and the panel could die (`scripts/container/cmake-build.sh`).
