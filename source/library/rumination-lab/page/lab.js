@@ -212,6 +212,9 @@ window.Lab = (() => {
     if (!turning) { turning = true; requestAnimationFrame(nextTurn); }
   }
 
+  // When all that was waiting for its turn is drawn.
+  const settled = async () => { while (waiting.size) await new Promise(done => requestAnimationFrame(done)); };
+
   // On Linux, the pictures in an element's background (the panel's wood) at about the size they are seen at. They are kept
   // big enough for a big window, and a big one was shrunk again for every repaint of anything over it. `drawnAt` is the
   // width in the stylesheet's pixels that the widest of them is stretched to at least.
@@ -360,7 +363,7 @@ window.Lab = (() => {
     return `<path d="M ${at(25.5)} L ${at(28.6)}" stroke="${colour}" stroke-width="1"/>`;
   }).join("");
 
-  // The big brass knob, with its ring. ghost(0 to 1) shows where modulation has taken it; label is
+  // The big brass knob, with its ring. ghost(0 to 1) shows where modulation has taken it, and ghost(null) that nothing moves it; label is
   // its name's element; lamp, when asked for, is a small light beside it, lit by the class "on".
   function knob(state, options = {}) {
     if (state.mod && options.mod !== false) return moved(state, state.mod, { ...phaseTag(state), ...options });
@@ -378,7 +381,7 @@ window.Lab = (() => {
     follow(state, () => { const n = state.getNormalisedValue(); turn(n); draw(ring, n); draw(ghostRing, n); });
     turns(el, state, 320, reset);
     belongs(el, state, options.steady ? null : el.querySelector(".ctrl-label"));   // steady: its value is always shown somewhere else
-    return { el, label: el.querySelector(".ctrl-label"), lamp: dot, ghost: n => draw(ghostRing, n) };
+    return { el, label: el.querySelector(".ctrl-label"), lamp: dot, ghost: n => draw(ghostRing, n ?? state.getNormalisedValue()) };
   }
 
   // The small black knob for an amount either side of noon, with a tag for what it listens to. word puts another word
@@ -440,7 +443,7 @@ window.Lab = (() => {
     follow(state, () => { put(cap, state.getNormalisedValue()); put(ghostCap, state.getNormalisedValue()); });
     turns(el, state, 180, reset);
     belongs(el, state, el.querySelector(".ctrl-label"));
-    return { el, label: el.querySelector(".ctrl-label"), ghost: n => put(ghostCap, n) };
+    return { el, label: el.querySelector(".ctrl-label"), ghost: n => put(ghostCap, n ?? state.getNormalisedValue()) };
   }
 
   // A fader's scale, both sides: a long mark at each quarter, a short one every twentieth. Each mark is put on a whole
@@ -773,6 +776,10 @@ window.Lab = (() => {
   // touching other writing, nothing moving when a control shows its value, nothing spilling out of its section, nothing greyed out that a grid could pick,
   // no filter over a big part of the panel (it slows all of it), and every button, key and knob with a tooltip. With ?check in the address it runs by itself, outlines
   // what fails in red and says how many; Lab.check() returns the list either way.
+  // check.also (fn) is for a part with a check of its own: fn is run once the page is up, with ?check only, and gives (or promises) a list of
+  // { el, why, what }.
+  const alsoChecks = [];
+  let alsoFound = [], alsoBusy = false;
   function check(panel = document.querySelector(".panel"), { minText = 10, show = /[?&]check\b/.test(location.search) } = {}) {
     if (!panel) return [];
     const scale = panel.getBoundingClientRect().width / (panel.offsetWidth || 1);
@@ -864,6 +871,7 @@ window.Lab = (() => {
       while (up && up !== panel) { if (up.title && !/^CC \d+$/.test(up.title)) { told = true; break; } up = up.parentElement; }
       if (!told) note(el, "no tooltip");
     }
+    found.push(...alsoFound);
     if (show) {
       document.querySelectorAll(".lab-check-fail").forEach(el => el.classList.remove("lab-check-fail"));
       found.forEach(f => f.el.classList.add("lab-check-fail"));
@@ -871,14 +879,24 @@ window.Lab = (() => {
       if (!badge) { badge = make("lab-check-badge"); badge.id = "lab-check"; document.body.appendChild(badge); }
       const kinds = {};
       for (const f of found) { const k = f.why.replace(/[\d.]+ px/, "n px").replace(/^touches .*/, "touches other writing").replace(/moves \d+ other controls?/, "moves other controls"); kinds[k] = (kinds[k] || 0) + 1; }
-      badge.textContent = found.length ? `Panel check: ${found.length} to fix (outlined red): ` + Object.entries(kinds).map(([k, n]) => `${n} ${k}`).join("; ") : "Panel check: all good";
-      badge.classList.toggle("ok", !found.length);
+      badge.textContent = alsoBusy ? "Panel check: turning the knobs" : found.length ? `Panel check: ${found.length} to fix (outlined red): ` + Object.entries(kinds).map(([k, n]) => `${n} ${k}`).join("; ") : "Panel check: all good";
+      badge.classList.toggle("ok", !found.length && !alsoBusy);
       console.table(found.map(({ why, what }) => ({ why, what })));
     }
     return found;
   }
   if (/[?&]check\b/.test(location.search))
-    window.addEventListener("load", () => setTimeout(() => { check(); window.addEventListener("resize", () => check()); }, 300));
+    window.addEventListener("load", () => setTimeout(async () => {
+      alsoBusy = alsoChecks.length > 0;
+      check();
+      window.addEventListener("resize", () => check());
+      if (!alsoBusy) return;
+      for (const one of alsoChecks)
+        try { alsoFound.push(...await one()); } catch (error) { alsoFound.push({ el: document.body, what: "", why: `a check stopped: ${error.message}` }); }
+      alsoBusy = false;
+      check();
+    }, 300));
+  check.also = fn => { alsoChecks.push(fn); };
 
   // A knob with its attenuverter beside it, tagged with what moves it (from Sloth No More). show(0 to 1)
   // puts a dot on the ring where modulation has taken it, and a line to it from where the knob is set.
@@ -1062,6 +1080,9 @@ window.Lab = (() => {
   const barBeats = [32, 16, 8, 4, 2, 1.5, 1, 0.75, 2 / 3, 0.5, 1 / 3, 0.25, 1 / 6, 0.125, 0.0625, 0.03125];   // in 4/4, as DIVISIONS
   const usual = { time: [4, 5, 6, 7, 8, 9, 10, 11], turns: [1, 2, 3, 4, 6, 9, 10, 11] };   // an echo's; an LFO's or a sweep's
 
+  // Every length an LFO is offered, down to 1/128: lengths for one that is played, where a sweep (a chorus) stops at 1/16.
+  const LFO_LENGTHS = [...usual.turns, 12, 13, 14, 15];
+
   // Its controls, for the list given to Lab.controls: <id>, the free one; <id>_note, the length; and <id>_sync, the switch.
   // unit "Hz" turns up to go quicker, anything else to last longer, in both. lengths and length (where it starts) are places
   // in DIVISIONS. only: "time" is for a part that can't be free: no <id>, and no switch. In SOUND, lab.every(c, id) is the
@@ -1154,11 +1175,11 @@ window.Lab = (() => {
   // { <id>_in: 0 to 1, <id>_out: 0 to 1 }. A sketch does this by itself; a plugin's page gives it the levels it is sent.
   function showSignals(levels) { for (const id in levels) lamps[id]?.forEach(show => show(levels[id])); }
 
-  return { DIVISIONS, timedControls, timed, signals, showSignals, eachFrame, write, working, look: parts => {
+  return { DIVISIONS, LFO_LENGTHS, timedControls, timed, signals, showSignals, eachFrame, write, working, look: parts => {
     Object.assign(look, parts);
     const root = document.documentElement.classList;
     root.toggle("lab-readable", !!look.readable);
     root.toggle("lab-large", look.readable === "large");
     root.toggle("lab-inline-headers", look.headers === "inline");
-  }, ccSwitch, presets, check, control, controls, picture, inTurn, still, key, knob, amount, plainKnob, fader, crossfader, slides, slider, fine, pill, button, fineButton, choice, capacitor, lorenz, reading, meter, fit, moved, movedFader, waveBox, resets, withMods, input, output, showMoved };
+  }, ccSwitch, presets, check, control, controls, picture, inTurn, settled, still, key, knob, amount, plainKnob, fader, crossfader, slides, slider, fine, pill, button, fineButton, choice, capacitor, lorenz, reading, meter, fit, moved, movedFader, waveBox, resets, withMods, input, output, showMoved };
 })();

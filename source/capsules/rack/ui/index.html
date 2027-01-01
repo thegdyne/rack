@@ -394,7 +394,7 @@ const small = Vintage.smallKnobs(c, { ...smallSpec, say, name: one => (named = o
 at("resets").append(grid.resets.el);
 
 const SOUND_LIT = ["rgba(255,130,30,0.45)", "#ff8a1f", "#fff0d2"], MOVES_LIT = ["rgba(40,170,235,0.45)", "#2aa7e0", "#c9f4ff"], DIAL_LIT = ["transparent", "#f0e2c0", "#fffaf0"];
-const hands = {}, slotsOf = {};   // slotsOf: the lit slot round each of the matrix's knobs
+const hands = {};
 // The slot round a knob: lit as far as it is turned, and in blue from there to where it has been moved.
 function ring(state, box, r, glow) {
   const over = document.createElement("canvas"), g = over.getContext("2d"), mid = box / 2, wide = r / 7.4;
@@ -418,7 +418,7 @@ function ring(state, box, r, glow) {
 at("grid").querySelectorAll(".v-cross").forEach(cross => {
   const slot = ring(c[cross.dataset.param], 100, 43, () => cross.classList.contains("v-move") ? MOVES_LIT : SOUND_LIT);
   Object.assign(slot.el.style, { width: "100px", height: "100px", left: "50%", top: "50%", transform: "translate(-50%, -50%)" });
-  cross.append(slot.el); slotsOf[cross.dataset.param] = slot;
+  cross.append(slot.el); grid.send(cross.dataset.param, cross, slot.to);
   small.beside(cross, cross.dataset.param, 74, 112, { x: 107, y: 107, half: 17 });   // in the corner between four knobs, clear of all of them
   new MutationObserver(slot.show).observe(cross, { attributes: true, attributeFilter: ["class"] });
 });
@@ -430,7 +430,6 @@ const passing = () => sends.map(one => ends(one).every(end => end.carries === "s
 let passed = passing();
 for (const k of FOUR) for (const one of [`col${k + 1}_source`, `row${k + 1}_target`]) c[one].valueChangedEvent.addListener(() => { const was = passed; passed = passing(); if (!busy) sends.forEach((send, i) => { if (was[i] !== passed[i]) letGoOfSend(send); }); small.light(); });
 const letGoOfSend = one => { c[one + "_amt"].setScaledValue(0); c[one + "_by"].setScaledValue(0); };
-for (const one of sends) c[one + "_amt"].valueChangedEvent.addListener(() => { if (!small.moves(one)) slotsOf[one].to(null); });
 
 function pot(one, hasSmall, BIG = 92) {
   const state = c[one], box = Math.round(BIG * 1.34), half = 17, out = 0.62 * BIG + half + 7, x = box / 2 + 0.93 * out, y = box / 2 + 0.36 * out, spare = hasSmall ? Math.round(x + half + 2 - box) : 0;
@@ -475,7 +474,7 @@ const boxes = ALL.map(slot => {
   el.dataset.source = "from_" + slot;
   const dials = FOUR.map(k => { const one = id(slot, "d" + (k + 1)), made = pot(one, true); pots.append(made.el); grid.target(one, made.el, made.to); c[one].valueChangedEvent.addListener(() => words(k)); return made; });
   const nothing = make("div", "rk-nothing", "Nothing in this slot"); pots.append(nothing);
-  if (into) grid.target(id(slot, "in"), into, () => {});
+  if (into) grid.target(id(slot, "in"), into, null);   // no mark: its lamp shows what gets in
   const nowDial = k => dialOf(now(slot), k, wayNow());
   const words = k => { const d = now(slot).dials[k] && nowDial(k); if (d) Lab.write(dials[k].value, d.words(d.at(c[id(slot, "d" + (k + 1))].getNormalisedValue()), beatsPerMinute())); };
   const sw = c[id(slot, "sw")], hit = c[id(slot, "hit")], sync = c[id(slot, "sync")];
@@ -659,7 +658,7 @@ at("topLeft").append(newKey, initKey);
 const clockBox = make("div", "rk-clock own-box"); clockBox.append(make("b"), make("span", "", "BPM"));
 const tempo = pot("tempo", false), volume = pot("volume", false), outJack = make("div", "rk-jack"); outJack.append(make("i"), make("span", "", "In"));
 { const head = make("div", "rk-under"); head.style.alignSelf = "stretch"; head.append(make("span", "", "Output"), outJack); const two = make("div", "rk-two"); two.append(clockBox, volume.el); at("out").append(head, two); }
-grid.target("out_in", outJack, () => {});
+grid.target("out_in", outJack, null);
 // Drift, beside the matrix.
 const drift = pot("drift_speed", false, 78), driftJack = make("div", "rk-jack");
 { driftJack.append(make("i"), make("span", "", "Out")); driftJack.title = "Lit by what comes out"; const head = make("div", "rk-drifthead"); head.append(make("span", "", "Drift"), driftJack); at("driftBox").append(head, drift.el); small.out(driftJack, "from_6"); }
@@ -683,6 +682,8 @@ function follow(when = performance.now()) {
   if (!was !== !bpm) say(bpm ? "Following the drums" : `The drums stopped. Back on its own Tempo, ${beatsPerMinute()}`);
 }
 
+// The sound has the matrix's knobs a row at a time, and the grid a column at a time.
+const showGrid = () => grid.show({ turned: live.turned, places: live.places, sends: FOUR.flatMap(col => FOUR.map(row => live.sends[4 * row + col])), silent: false });
 // A small knob's ring glows as far as its mover has got at its own place in the round.
 const rings = smallSpec.moved.map(one => document.querySelector(`.small-knob[data-param="${one}_amt"]`));
 function glow(felt) {

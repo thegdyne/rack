@@ -33,7 +33,7 @@
       const played = songPlays, was = drumsBpm; [songPlays, drumsBpm] = [song[0] > 0.5, song[1]];
       pace(); if (was !== drumsBpm) lengths(); if (played !== songPlays) redraw();
     }
-    if (!lamps || !places || !felt || !changed.some(name => name !== "song")) return;
+    if (!lamps || !places || !sending || !felt || !changed.some(name => name !== "song")) return;
     const levels = lamps.slice(0, 5), movers = lamps.slice(5, 8);
     live = { levels, movers, sends: sending, places: [1, 1, 1, 1, ...places], turned: FOUR.map(k => { const a = c[`col${k + 1}_source`].getScaledValue(); return a < 4 ? levels[a] : felt[40 + k]; }) };
     boxes.forEach((b, k) => { outs[k](k < 4 ? levels[k] : now(k).rests ? movers[k - 4] : 0.5 + 0.5 * movers[k - 4]); ins[k]?.(lamps[7 + k]); });
@@ -41,12 +41,11 @@
     const loud = levels[4] > 0 ? Math.pow(10, (levels[4] - 1) * 42 / 20) : 0; meter.hit([loud, loud]);
     // The matrix's bars ease to where they are going, a step each time they are shown, and the plugin says nothing more once nothing changes: so a few more.
     if (!easing) setTimeout(ease, 34); easing = 9;
-    grid.show({ turned: live.turned, places: live.places, silent: false }); if (changed.includes("felt")) glow(felt); driftLamp(0.5 + 0.5 * movers[2]);
-    if (sending && changed.includes("sends")) sends.forEach((one, k) => { if (small.moves(one)) slotsOf[one].to(sending[k]); });
+    showGrid(); if (changed.includes("felt")) glow(felt); driftLamp(0.5 + 0.5 * movers[2]);
     if (changed.includes("lamps") || changed.includes("sends")) redraw();
   }
   let easing = 0;
-  function ease() { if (--easing <= 0) return void (easing = 0); grid.show({ turned: live.turned, places: live.places, silent: false }); setTimeout(ease, 34); }
+  function ease() { if (--easing <= 0) return void (easing = 0); showGrid(); setTimeout(ease, 34); }
   addEventListener("DOMContentLoaded", () => {
     if (!window.plugin) return;
     for (const id of window.plugin.parameters) window.plugin.link(id, { getNormalisedValue: c[id].getNormalisedValue, valueChangedEvent: c[id].valueChangedEvent,
