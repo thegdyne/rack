@@ -14,6 +14,7 @@ IN SHORT
           IDLE=1 scripts/weight.sh                           PASS  (below)
   Step 4, scripts/to-synth.sh                                PASS  Rack.clap on the M920; no warnings
           sha256 on the M920: 84571e46298d6db71e4b9023cc5e9f02c925a6b378b58b4ed35e2c5c20ca6e5f
+  Step 6, delete rack-drift (4d67b49) on GitHub              DONE  first found to be in origin/main (4d67b49)
 
   No code edited, no limit changed, nothing merged.
 
