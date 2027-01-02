@@ -1,40 +1,32 @@
-RACK: results for 2c1e63c (branch rack-starter-fixes), 1 January 2027
+RACK: results for c6b7f15 (branch rack-key), 2 January 2027
 
 IN SHORT
-  All passed. The panel weighs 40% of a core playing (limit 60). Rack.clap 2c1e63c is on the M920.
-  Bitwig was NOT restarted: it picks the new build up the next time it is opened.
+  All passed. The panel weighs 43% of a core playing (limit 60). Rack.clap c6b7f15 is on the M920.
+  Bitwig was NOT restarted, and synth-plugins install was not run.
 
-  Step 1, Mac: check out 2c1e63c, submodules                 PASS
-  Step 2, build, Release (incremental)                       PASS  no compile warnings
-          ctest                                              PASS  100% of 372 tests
+  Step 1, Mac: check out c6b7f15, submodules                 PASS
+          build, Release (incremental)                       PASS  no compile warnings
+          ctest                                              PASS  100% of 374 tests
           node tools/rack/check.mjs Builds/Tests             PASS  "THE SAME as the page" (whole output below)
           auval -strict -v aumf Rack Rmlb                    PASS
-  Step 3, workstation: Standalone built fresh, with LTO      PASS  no warnings; only Pamplejuce_Standalone
+  Step 2, workstation: same commit, Standalone with LTO      PASS  no warnings; incremental, only Pamplejuce_Standalone
           scripts/weight.sh                                  PASS  playing, its knobs turning (below)
-          IDLE=1 scripts/weight.sh                           PASS  (below)
-  Step 4, scripts/to-synth.sh                                PASS  Rack.clap on the M920; no warnings
-          sha256 on the M920: 84571e46298d6db71e4b9023cc5e9f02c925a6b378b58b4ed35e2c5c20ca6e5f
-  Step 6, delete rack-drift (4d67b49) on GitHub              DONE  first found to be in origin/main (4d67b49)
+          scripts/to-synth.sh                                PASS  Rack.clap on the M920; no warnings
+          sha256 on the M920: 23598e506b0404d3a77ff4a99c6326b387e684f407fc6826c97dd9ceda560351
 
+  Not run: IDLE=1 scripts/weight.sh (not asked for this time).
   No code edited, no limit changed, nothing merged.
 
-STEP 3, whole output
+scripts/weight.sh, whole output
 ----------------------------------------------------------------------
 == weight.sh
-Rack: panel 40% of a core (limit 60), sound 8% (limit 30)
+Rack: panel 43% of a core (limit 60), sound 11% (limit 30)
   playing, its knobs turning
-  most of it: WebKitWebProces / WebKitWebProces 38%, Rack / Rack 8%
-  the cores were going at 68% of full speed
+  most of it: WebKitWebProces / WebKitWebProces 41%, Rack / Rack 10%
+  the cores were going at 71% of full speed
 light enough
 exit 0
-== IDLE=1 scripts/weight.sh
-Rack: panel 6% of a core (limit 60), sound 6% (limit 30)
-  idle
-  most of it: WebKitWebProces / WebKitWebProces 6%, Rack / Rack 5%
-  the cores were going at 22% of full speed
-light enough
-exit 0
- 00:43:10 up 3 days, 15:59,  2 users,  load average: 0.64, 0.45, 0.23
+ 10:05:35 up 5 days,  1:22,  3 users,  load average: 1.00, 0.76, 0.87
 
 node tools/rack/check.mjs, whole output
 ----------------------------------------------------------------------
@@ -112,6 +104,14 @@ pass  envelope, Other, at many places in its round: -57 dB apart at the worst, 0
 pass  LFO in time, spread: -79 dB apart at the worst, 0.00 dB in loudness, peak 0.78
 pass  the drift that is always there: 8 dB apart at the worst (it runs free, from -55), 8.16 dB in loudness, peak 0.29
 pass  two of the same in a row: -81 dB apart at the worst, 0.00 dB in loudness, peak 0.34
+pass  in key, Mixolydian, riffs on Voice: -75 dB apart at the worst, 0.00 dB in loudness, peak 0.76
+pass  in key, Dorian, riffs on Voice: -81 dB apart at the worst, 0.00 dB in loudness, peak 0.62
+pass  in key, Minor, riffs on Voice: -80 dB apart at the worst, 0.00 dB in loudness, peak 0.70
+pass  in key, Phrygian, riffs on Voice: -63 dB apart at the worst, 0.00 dB in loudness, peak 0.69
+pass  in key, Pitch bent by the envelope: -67 dB apart at the worst, 0.00 dB in loudness, peak 0.78
+pass  in key, Tones played by Melody: -103 dB apart at the worst, 0.00 dB in loudness, peak 0.90
+pass  in key, a Complex drone: -51 dB apart at the worst (it runs free), 0.00 dB in loudness, peak 0.21
+pass  the key turned as it plays, and Pitch, and back to Free: -69 dB apart at the worst, 0.00 dB in loudness, peak 0.68
 pass  every box swapped as it plays: -59 dB apart at the worst (it runs free, from -81), 0.00 dB in loudness, peak 0.83
 pass  everything turned at random, 1: -65 dB apart at the worst, 0.00 dB in loudness, peak 0.56
 pass  the same, with sends moved, 1: -65 dB apart at the worst, 0.00 dB in loudness, peak 0.86
