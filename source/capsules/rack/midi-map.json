@@ -199,6 +199,9 @@
     {"id": "col1_source_at", "name": "Column 1 place", "kind": "choice", "cc": null, "source": "assigned", "options": ["0 deg", "180 deg", "90 deg", "270 deg", "45 deg", "225 deg", "135 deg", "315 deg", "22.5 deg", "202.5 deg", "112.5 deg", "292.5 deg", "67.5 deg", "247.5 deg", "157.5 deg", "337.5 deg"]},
     {"id": "col2_source_at", "name": "Column 2 place", "kind": "choice", "cc": null, "source": "assigned", "options": ["0 deg", "180 deg", "90 deg", "270 deg", "45 deg", "225 deg", "135 deg", "315 deg", "22.5 deg", "202.5 deg", "112.5 deg", "292.5 deg", "67.5 deg", "247.5 deg", "157.5 deg", "337.5 deg"]},
     {"id": "col3_source_at", "name": "Column 3 place", "kind": "choice", "cc": null, "source": "assigned", "options": ["0 deg", "180 deg", "90 deg", "270 deg", "45 deg", "225 deg", "135 deg", "315 deg", "22.5 deg", "202.5 deg", "112.5 deg", "292.5 deg", "67.5 deg", "247.5 deg", "157.5 deg", "337.5 deg"]},
-    {"id": "col4_source_at", "name": "Column 4 place", "kind": "choice", "cc": null, "source": "assigned", "options": ["0 deg", "180 deg", "90 deg", "270 deg", "45 deg", "225 deg", "135 deg", "315 deg", "22.5 deg", "202.5 deg", "112.5 deg", "292.5 deg", "67.5 deg", "247.5 deg", "157.5 deg", "337.5 deg"]}
+    {"id": "col4_source_at", "name": "Column 4 place", "kind": "choice", "cc": null, "source": "assigned", "options": ["0 deg", "180 deg", "90 deg", "270 deg", "45 deg", "225 deg", "135 deg", "315 deg", "22.5 deg", "202.5 deg", "112.5 deg", "292.5 deg", "67.5 deg", "247.5 deg", "157.5 deg", "337.5 deg"]},
+    {"id": "in_key", "name": "Key mode", "kind": "choice", "cc": null, "source": "assigned", "options": ["Free", "In key"]},
+    {"id": "key", "name": "Key", "kind": "choice", "cc": null, "source": "assigned", "options": ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]},
+    {"id": "scale", "name": "Scale", "kind": "choice", "cc": null, "source": "assigned", "options": ["Mixolydian", "Dorian", "Minor", "Phrygian"]}
   ]
 }

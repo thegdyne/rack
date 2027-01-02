@@ -183,6 +183,10 @@ TEST_CASE ("Rack: thrown about at random it never breaks or goes over full", "[r
                 const auto& id = ids[static_cast<std::size_t> (dice()) % ids.size()];
                 p.values[id] = id.ends_with ("_amt") ? 2.0f * part (dice) - 1.0f : part (dice) * most (id);
             }
+            // The dice can unplug the output and leave it so, which is silence but not a fault: now and then a voice is put back there, so there is always something to hear.
+            if (n % 10 == 0)
+                for (const auto& [id, value] : { std::pair { "s1_part", 2.0f }, { "col1_source", 0.0f }, { "row1_target", 0.0f }, { "col1_row1", 0.5f } })
+                    p.values[id] = value;
             if (n % 23 == 22)
                 p.rest (0.05);
             p.play (part (dice) * 64.0, 0.1);
@@ -477,6 +481,47 @@ TEST_CASE ("Rack: an older project's LFO keeps its speed", "[rack]")
     // One of today's is as it is.
     is = brought ({ { "col1_row1_amt", 0.0f }, { "s5_part", 0.0f }, { "s5_sync", 0.0f }, { "s5_d1", 0.5f } });
     CHECK (near (is.at ("s5_d1"), 0.5));
+}
+
+TEST_CASE ("Rack: in key, Pitch picks only the octave, and the note is always the key", "[rack][key]")
+{
+    for (int key = 0; key < 12; ++key)
+        for (int i = 0; i <= 1000; ++i)
+        {
+            const auto note = 69.0 + 12.0 * std::log2 (capsule::parts::times (32.0, 880.0, capsule::parts::rooted (i / 1000.0, key)) / 440.0);
+            REQUIRE (std::abs (note - std::round (note)) < 1.0e-6);
+            REQUIRE (std::lround (note) % 12 == key);
+            REQUIRE (note > 23.9);
+            REQUIRE (note < 81.1);
+        }
+    // Where it opens, E3, the key goes up from C3 to B3 and never jumps an octave on the way.
+    const auto opens = static_cast<double> (script::defaults().at ("s1_d1"));
+    for (int key = 0; key < 12; ++key)
+        CHECK (std::lround (12.0 * std::log2 (capsule::parts::times (32.0, 880.0, capsule::parts::rooted (opens, key)) / 440.0)) == 48 + key - 69);
+}
+
+TEST_CASE ("Rack: in key it plays as it does Free with its own dials put there, and Free takes no notice of the key", "[rack][key]")
+{
+    const auto heard = [] (const std::map<std::string, float>& with) {
+        Player p;
+        for (const auto& [id, value] : with)
+            p.values.at (id) = value;
+        p.play (0.0, 4.0);
+        return p.out;
+    };
+    const auto apart = [] (const std::vector<float>& a, const std::vector<float>& b) {
+        auto most = 0.0f;
+        for (std::size_t i = 0; i < a.size(); ++i)
+            most = std::max (most, std::abs (a[i] - b[i]));
+        return most;
+    };
+    const auto free = heard ({});
+    CHECK (apart (free, heard ({ { "key", 7.0f }, { "scale", 0.0f } })) <= 0.0f);
+    // E Dorian. Melody's own list of scales is in another order, and its dial is on the second of four.
+    const auto there = heard ({ { "s1_d1", static_cast<float> (capsule::parts::rooted (0.5, 4)) }, { "s5_d4", 0.375f } });
+    const auto inKey = heard ({ { "in_key", 1.0f }, { "key", 4.0f }, { "scale", 1.0f }, { "s1_d1", 0.5f }, { "s5_d4", 0.9f } });
+    CHECK (apart (there, inKey) < 0.01f);
+    CHECK (apart (free, heard ({ { "in_key", 1.0f }, { "key", 9.0f } })) > 0.05f);
 }
 
 // For tools/rack/check.mjs.

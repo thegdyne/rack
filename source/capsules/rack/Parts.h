@@ -39,6 +39,15 @@ using Ticks = std::array<rumination::Clock::Now, frame / tick>;
 
 inline double unit (double x) noexcept { return std::clamp (x, 0.0, 1.0); }
 inline double times (double low, double high, double x) noexcept { return low * std::pow (high / low, x); }
+// In key, Pitch only picks the octave: the place on its travel of the key's note in that octave, C to B, as in BassMKR.
+inline double rooted (double x, int key) noexcept
+{
+    const auto note = 69.0 + 12.0 * std::log2 (times (32.0, 880.0, x) / 440.0);
+    auto near = key + 12 * std::max (2, static_cast<int> (std::floor (note / 12.0 + 1.0e-4)));
+    if (near > 81)   // past the top of the dial
+        near -= 12;
+    return std::log (440.0 * std::pow (2.0, (near - 69) / 12.0) / 32.0) / std::log (880.0 / 32.0);
+}
 inline double either (double x) noexcept { return 2.0 * x - 1.0; }
 inline double held (double x) noexcept { return std::clamp (x, -1.0, 1.0); }
 inline std::size_t index (int i) noexcept { return static_cast<std::size_t> (i); }
@@ -74,6 +83,7 @@ struct Told
     double other = 0.0;                         // where the other one is
     bool otherRests = false, onFrames = false;
     std::uint32_t riff = 0;
+    int scale = -1;                             // for Melody: the key's scale, or -1 to go by its own dial
     double up = 0.0;                            // for a drone that Melody plays: the note it is on
 };
 
@@ -604,7 +614,7 @@ public:
     double run (const Told& t) noexcept override
     {
         static constexpr std::array scales { 2, 1, 3, 0 };   // Minor, Dorian, Phrygian, Mixolydian
-        const Riff next { true, t.riff, t.way, static_cast<int> (std::floor (7.0 * t.dial[2] + 0.5)), scales[index (std::min (3, static_cast<int> (4.0 * t.dial[3])))], asFloat (t.dial[0]), asFloat (t.dial[1]) };
+        const Riff next { true, t.riff, t.way, static_cast<int> (std::floor (7.0 * t.dial[2] + 0.5)), t.scale >= 0 ? t.scale : scales[index (std::min (3, static_cast<int> (4.0 * t.dial[3])))], asFloat (t.dial[0]), asFloat (t.dial[1]) };
         if (! next.is (riff))
         {
             riff = next;

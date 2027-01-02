@@ -357,7 +357,7 @@ c = Lab.controls([
   { id: "volume", name: "Volume", def: 0.8, unit: "%", help: "How loud it all is" },
   { id: "fine", name: "Fine", kind: "toggle", cc: 99, help: "While it is on, or Shift is held, knobs move in small steps" },
   ...Vintage.patchGrid.controls(spec), ...Vintage.smallKnobs.controls(smallSpec), ...USERS.map(one => ({ id: one + "_at", name: "Place in the round", labels: ROUND.map(p => 360 * p + "°"), def: 0 })),
-  { id: "in_key", name: "Key", labels: ["Free", "In key"], def: 0 }, { id: "key", name: "Key", labels: KEYS, def: 0 }, { id: "scale", name: "Scale", labels: KEY_SCALES, def: 2 }]);
+  { id: "in_key", name: "Key mode", labels: ["Free", "In key"], def: 0 }, { id: "key", name: "Key", labels: KEYS, def: 0 }, { id: "scale", name: "Scale", labels: KEY_SCALES, def: 2 }]);
 // The key is the song's, not the rack's: loading a rack, or a new one, leaves it alone, as it does the Volume.
 const OF_SONG = ["in_key", "key", "scale"], inKey = () => c.in_key.getScaledValue() === 1;
 const SAVED = Object.keys(c).filter(one => c[one].kind !== "trigger" && !["power", "fine", "volume", ...OF_SONG, ...home].includes(one));

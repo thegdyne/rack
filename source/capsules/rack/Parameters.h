@@ -115,6 +115,15 @@ inline constexpr std::array<params::FloatParameter, 2> riffs {
 inline constexpr std::array<params::BoolParameter, boxes> buttons { RACK_HIT (1), RACK_HIT (2), RACK_HIT (3), RACK_HIT (4), RACK_HIT (5), RACK_HIT (6) };
 #undef RACK_HIT
 
+// The key, for playing with other instruments. Free, neither of the others is used. In key, the source's Pitch only picks the octave, and Melody goes by this Scale and not
+// its own. Key and Scale have BassMKR's names in BassMKR's order, so one knob in the host can turn both plugins'. They are the song's: a rack doesn't bring them.
+inline constexpr std::array<params::SteppedParameter, 3> song {
+    params::SteppedParameter { "in_key", "Key mode", { "Free", "In key" }, 2, 0, 1 },
+    params::SteppedParameter { "key", "Key", { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" }, 12, 0, 1 },
+    params::SteppedParameter { "scale", "Scale", { "Mixolydian", "Dorian", "Minor", "Phrygian" }, 4, 2, 1 }
+};
+inline constexpr const auto &inKey = song[0], &key = song[1], &scale = song[2];
+
 // Host parameter order: floats, then stepped, then bools. New ones go at the end of their list.
 namespace detail
 {
@@ -137,6 +146,6 @@ inline constexpr const auto& volume = master[0];
 inline constexpr std::array<params::FloatParameter, 1> always { params::FloatParameter { "drift_speed", "Drift speed", 0.0f, 1.0f, 0.5f, 1.0f, "", 1 } };
 inline constexpr const auto& driftSpeed = always[0];
 inline constexpr auto floats = detail::joined (master, dials, amounts, sends, riffs, sendAmounts, always);
-inline constexpr auto stepped = detail::joined (parts, switches, timings, sources, targets, movedBy, sendMovedBy, placesOfDials, placesOfSends, placesOfColumns);
+inline constexpr auto stepped = detail::joined (parts, switches, timings, sources, targets, movedBy, sendMovedBy, placesOfDials, placesOfSends, placesOfColumns, song);
 inline constexpr auto bools = detail::joined (buttons);
 }
