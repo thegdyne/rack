@@ -44,6 +44,8 @@ struct Controls
     Dials<int> by {};                     // 0 for nothing, or a mover: 1 is box 5, 2 is box 6, 3 is the Drift that is always there
     Dials<int> at {};                     // its place in that mover's round, 0 to 15 (Parts.h, roundPlaces)
     double driftSpeed = 0.5;
+    bool inKey = false;                   // if not, the next two aren't used
+    int key = 0, scale = 2;               // C to B, and Scale.h's
     std::array<std::array<double, four>, four> send {};   // [row][column]
     std::array<std::array<double, four>, four> sendAmount {};   // -1 to 1: its small knob
     std::array<std::array<int, four>, four> sendBy {}, sendAt {};    // as by and at
@@ -441,12 +443,15 @@ private:
             {
                 told.pushed[k] = push[4 + 4 * q + k] * dials[k].reach;
                 place[4 + 4 * q + k] = unit (c.dial[q][k] + told.pushed[k]);
-                told.dial[k] = dials[k].steps ? unit (c.dial[q][k]) : place[4 + 4 * q + k];
+                told.dial[k] = dials[k].steps ? unit (c.dial[q][k])
+                               : dials[k].root && c.inKey ? unit (parts::rooted (c.dial[q][k], c.key) + told.pushed[k])   // moved from the key's note, so movement still bends it
+                                                          : place[4 + 4 * q + k];
             }
         }
         told.pressed = c.held[q] && ! box.wasHeld;
         told.held = box.wasHeld = c.held[q];
         told.riff = c.riff[q];
+        told.scale = c.inKey ? c.scale : -1;
         told.ticks = &ticks;
         told.hears = hears;
         told.onFrames = onFrames;

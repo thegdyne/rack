@@ -38,6 +38,9 @@ public:
         Settings s;
         s.volume = static_cast<double> (get (param::volume));
         s.driftSpeed = static_cast<double> (get (param::driftSpeed));
+        s.inKey = step (param::inKey) == 1;
+        s.key = step (param::key);
+        s.scale = step (param::scale);
         for (std::size_t q = 0; q < param::boxes; ++q)
         {
             for (std::size_t k = 0; k < param::dialsInBox; ++k)

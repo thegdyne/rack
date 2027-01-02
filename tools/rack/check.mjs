@@ -23,7 +23,7 @@ const fresh = new Function(`${code("parts")}
   ${page.match(/const fresh = \{[\s\S]*?\} \};/)[0]}
   return fresh;`)();
 const PARTS = new Function(`${code("parts")}; return PARTS;`)(), KINDS = ["source", "effect", "effect", "effect", "mover", "mover"];
-const base = { volume: 0.8, power: 1, s5_seed: 247, s6_seed: 247, drift_speed: 0.5 };
+const base = { volume: 0.8, power: 1, s5_seed: 247, s6_seed: 247, drift_speed: 0.5, in_key: 0, key: 0, scale: 2 };
 KINDS.forEach((kind, s) => {
   base[`s${s + 1}_part`] = PARTS[kind].findIndex(p => p.id === fresh.parts[s]); base[`s${s + 1}_sw`] = 0; base[`s${s + 1}_sync`] = 0; base[`s${s + 1}_hit`] = 0;
   for (let k = 1; k < 5; k++) for (const end of ["amt", "by", "at"]) base[`s${s + 1}_d${k}_${end}`] = 0;
@@ -132,6 +132,12 @@ for (const [id, dials] of [["lfo", [0.8, 0.35, 0.5, 0.9]], ["drift", [0.9, 0.4, 
 cases["LFO in time, spread"] = set({ ...all, ...into, ...puts(6, "lfo", [0.4, 0.5, 0.5, 1], 1), s6_sync: 1, s3_d1_amt: 0.5, s3_d1_by: 2, col1_row3_amt: -0.6, col1_row3_by: 2, col1_row3_at: 1, col1_row4_amt: -0.6, col1_row4_by: 2, col1_row4_at: 2 });
 cases["the drift that is always there"] = set({ ...all, ...into, drift_speed: 0.9, s3_d1_amt: 0.5, s3_d1_by: 3, s2_d3_amt: 0.6, s2_d3_by: 3, s2_d3_at: 2, col2_row1_amt: 0.5, col2_row1_by: 3, col2_row1_at: 1, col3_source: 6, col3_source_at: 4, col3_row3: 0.6, row4_target: 9, col3_row4: 0.4 });
 cases["two of the same in a row"] = set({ ...all, col1_row2: 0.7, col2_row3: 0.8, col3_row4: 0.8, ...puts(2, "echo", [0.5, 0.7, 0, 0.4]), ...puts(3, "echo", [0.3, 0.7, 0, 0.4]) });
+// In key: every source, each scale, movement on Pitch, and the key turned as it plays, the whole way round.
+["Mixolydian", "Dorian", "Minor", "Phrygian"].forEach((name, n) => { cases[`in key, ${name}, riffs on Voice`] = set({ ...all, ...into, s5_sw: 1, s5_d4: 0.9, in_key: 1, key: 3 * n + 1, scale: n }); });
+cases["in key, Pitch bent by the envelope"] = set({ ...all, ...into, in_key: 1, key: 4, s1_d1: 0.7, s1_d1_amt: 0.3, s1_d1_by: 2 });
+cases["in key, Tones played by Melody"] = set({ ...all, ...into, ...puts(1, "tones", [0.4, 0.3, 0.6, 0.4]), in_key: 1, key: 9, scale: 1 });
+cases["in key, a Complex drone"] = set({ col1_row1: 0.5, ...puts(1, "complex", [0.3, 0.6, 0.4, 0.5], 1), ...puts(5, "lfo", [0.5, 0.5, 0.5, 1]), in_key: 1, key: 7 });
+cases["the key turned as it plays, and Pitch, and back to Free"] = [...set({ ...all, ...into }), [24064, "in_key", 1], ...Array.from({ length: 24 }, (_, i) => [36096 + 12032 * i, i % 4 === 3 ? "s1_d1" : i % 7 === 6 ? "scale" : "key", i % 4 === 3 ? i / 24 : i % 7 === 6 ? i % 4 : (5 * i) % 12]), [336000, "in_key", 0]];
 // Swapped while it plays, back again too, with sound going round.
 const swaps = [["s2_part", "spring"], ["s1_part", "complex"], ["s3_part", "heat"], ["s4_part", "grains"], ["s2_part", "echo"], ["s1_part", "tones"], ["s6_part", "lfo"], ["s3_part", "empty"], ["s2_part", "wash"], ["s1_part", "voice"], ["s4_part", "whalesong"], ["s5_part", "drift"], ["s5_part", "melody"], ["s3_part", "spring"], ["s1_part", "input"], ["s2_part", "spring"], ["s2_part", "wash"]];
 cases["every box swapped as it plays"] = [...set({ ...all, ...into }), ...swaps.map(([id, to], i) => [Math.round((i + 1) * 20000 / 128) * 128, id, part(Number(id[1]), to)])];

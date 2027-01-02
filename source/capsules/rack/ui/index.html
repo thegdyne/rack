@@ -91,6 +91,8 @@
   .rk-boss { display: flex; align-items: center; justify-content: center; gap: 10px; align-self: stretch; margin: 0 6px; height: 34px; border-radius: 6px; background: #1d1b15; color: #d9ccb0; }
   .rk-boss i { width: 14px; height: 14px; border-radius: 50%; background: #4a4030; } .rk-boss.rk-following { color: #c9f4ff; } .rk-boss.rk-following i { background: #5fd0ea; box-shadow: 0 0 10px 3px rgba(40,170,235,0.7); }
   .rk-top { display: flex; align-items: center; gap: 12px; } .rk-top .rk-key { height: 44px; padding: 0 20px; font-size: 22px; }
+  .rk-keys { display: flex; align-items: center; gap: 6px; margin-left: 20px; } .rk-keys + .rk-keys { gap: 16px; margin-left: 4px; }
+  .rk-choice { display: flex; align-items: center; gap: 4px; font-size: 22px; } .rk-choice b { text-align: center; white-space: nowrap; } .rk-choice .rk-key { padding: 0 12px; }
   .panel-header .nameplate { font-size: 30px; }
   .panel .cc-badge { font-size: 19px !important; line-height: 18px; top: -16px !important; }
   .panel-header .pill-btn { font-size: 20px !important; height: 36px !important; }
@@ -144,7 +146,11 @@ const noteOf = hz => { const at = 69 + 12 * Math.log2(hz / 440), near = Math.rou
 const dial = (name, def, help, at = x => x, words = percent, reach = 0.5) => ({ name, def, help, at, words, reach });
 const AMOUNT = () => dial("Amount", 1, "How much of it comes out. At the bottom it moves nothing"), OFFSET = () => dial("Offset", 0.5, "Moves the whole swing up or down", x => 2 * x - 1, either);
 const held = v => Math.max(-1, Math.min(1, v));
-const PITCH = () => dial("Pitch", where(32, 880, 82.407), "The note it plays", times(32, 880), noteOf, 0.122);
+const PITCH = () => ({ ...dial("Pitch", where(32, 880, 82.407), "The note it plays", times(32, 880), noteOf, 0.122), root: true });
+// In key, Pitch only picks the octave: this is the place on its travel of the Key's note in that octave, C to B, as in BassMKR.
+// Movement is added after, so it still bends freely.
+const KEYS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"], KEY_SCALES = ["Mixolydian", "Dorian", "Minor", "Phrygian"];   // both in BassMKR's order, so one knob can turn both
+const rooted = (x, key) => { const note = 69 + 12 * Math.log2(times(32, 880)(x) / 440); let near = key + 12 * Math.max(2, Math.floor(note / 12 + 1e-4)); if (near > 81) near -= 12; return where(32, 880, 440 * Math.pow(2, (near - 69) / 12)); };
 // Grains' pitch rests on a few intervals, as the engine does (Grains.cpp, semitonesFor).
 const restsOn = knob => { const steps = [0, 1, 3, 4, 7, 12, 24, 24], turn = 2 * knob - 1, at = Math.min(Math.abs(turn) * 6, 6), i = Math.floor(at), p = unit((at - i - 1 / 3) * 1.5), s = p * p * (3 - 2 * p); return Math.sign(turn) * (steps[i] + ((steps[i + 1] ?? 24) - steps[i]) * s); };
 const shapeOf = v => { const at = 3 * v, k = Math.min(3, Math.round(at)), names = ["Low", "Band", "High", "Notch"]; return Math.abs(at - k) < 0.04 ? names[k] : names[Math.floor(at)] + " / " + names[Math.floor(at) + 1]; };
@@ -295,10 +301,10 @@ const PARTS = {
     // Its notes go to the source by themselves. Its Out is up while a note is on, so it can move or set off anything else.
     { id: "melody", name: "Melody", says: "Plays the source: a riff in time", rests: true, plays: true, switch: { name: "Style", labels: ["Rolling", "Riffs"], help: "Rolling runs round a chord. Riffs are hooks with room between" }, button: { name: "Dice", help: "Another riff" },
       dials: [dial("Busy", 0.5, "How many notes. Turning it up only adds"), dial("Change", 0, "How often a note wanders from the riff and stays there. At the bottom the riff comes back"),
-        dial("Bars off", 0, "How long it rests after every two bars", x => Math.round(7 * x), v => v ? v + (v > 1 ? " bars" : " bar") : "None"), dial("Scale", 0.125, "Which notes it may use", x => SCALES[Math.min(3, Math.floor(4 * x))], v => v[0])],
+        dial("Bars off", 0, "How long it rests after every two bars", x => Math.round(7 * x), v => v ? v + (v > 1 ? " bars" : " bar") : "None"), dial("Scale", 0.125, "Which notes it may use. In key, the Scale at the top is used instead", x => SCALES[Math.min(3, Math.floor(4 * x))], v => v[0])],
       make(lab) {
-        const o = lab.melody().set({ part: 0, key: 0, octave: 0 }).play(true), box = { own: [o], notes: [], run([busy, change, rest, scale], { sw, seed }) {
-          const { events } = o.set({ seed, style: sw === 0 ? 1 : 0, busy, change, rest, scale: scale[1], bpm: 0 }).run();
+        const o = lab.melody().set({ part: 0, key: 0, octave: 0 }).play(true), box = { own: [o], notes: [], run([busy, change, rest, scale], { sw, seed, keyScale }) {
+          const { events } = o.set({ seed, style: sw === 0 ? 1 : 0, busy, change, rest, scale: keyScale ?? scale[1], bpm: 0 }).run();
           box.notes = events.map(e => ({ isOn: e.isOn, up: e.midi - 48, force: e.force }));
           const was = on; let struck = false;
           for (const e of events) { on = e.isOn ? Math.max(0.5, e.force) : 0; struck ||= e.isOn; }
@@ -354,8 +360,11 @@ c = Lab.controls([
   { id: "drift_speed", name: "Speed", def: DRIFT_SPEED().def, help: "How fast Drift wanders" },
   { id: "volume", name: "Volume", def: 0.8, unit: "%", help: "How loud it all is" },
   { id: "fine", name: "Fine", kind: "toggle", help: "While it is on, or Shift is held, knobs move in small steps" },
-  ...Vintage.patchGrid.controls(spec), ...Vintage.smallKnobs.controls(smallSpec), ...USERS.map(one => ({ id: one + "_at", name: "Place in the round", labels: ROUND.map(p => 360 * p + "°"), def: 0 }))]);
-const SAVED = Object.keys(c).filter(one => c[one].kind !== "trigger" && !["power", "fine", "volume", ...home].includes(one));
+  ...Vintage.patchGrid.controls(spec), ...Vintage.smallKnobs.controls(smallSpec), ...USERS.map(one => ({ id: one + "_at", name: "Place in the round", labels: ROUND.map(p => 360 * p + "°"), def: 0 })),
+  { id: "in_key", name: "Key mode", labels: ["Free", "In key"], def: 0 }, { id: "key", name: "Key", labels: KEYS, def: 0 }, { id: "scale", name: "Scale", labels: KEY_SCALES, def: 2 }]);
+// The key is the song's, not the rack's: loading a rack, or a new one, leaves it alone, as it does the Volume.
+const OF_SONG = ["in_key", "key", "scale"], inKey = () => c.in_key.getScaledValue() === 1;
+const SAVED = Object.keys(c).filter(one => c[one].kind !== "trigger" && !["power", "fine", "volume", ...OF_SONG, ...home].includes(one));
 c.power.setNormalisedValue(1);
 </script>
 
@@ -475,7 +484,8 @@ const boxes = ALL.map(slot => {
   const dials = FOUR.map(k => { const one = id(slot, "d" + (k + 1)), made = pot(one, true); pots.append(made.el); grid.target(one, made.el, made.to); c[one].valueChangedEvent.addListener(() => words(k)); return made; });
   const nothing = make("div", "rk-nothing", "Nothing in this slot"); pots.append(nothing);
   if (into) grid.target(id(slot, "in"), into, null);   // no mark: its lamp shows what gets in
-  const nowDial = k => dialOf(now(slot), k, wayNow());
+  // What a dial says in key: Pitch the note that is really played, and Melody's Scale that it isn't the one in use.
+  const nowDial = k => { const d = dialOf(now(slot), k, wayNow()); return !d || !inKey() ? d : d.root ? { ...d, at: x => d.at(rooted(x, c.key.getScaledValue())), help: "Which octave it plays in. The note is the Key, at the top" } : d.name === "Scale" ? { ...d, words: () => "From Key" } : d; };
   const words = k => { const d = now(slot).dials[k] && nowDial(k); if (d) Lab.write(dials[k].value, d.words(d.at(c[id(slot, "d" + (k + 1))].getNormalisedValue()), beatsPerMinute())); };
   const sw = c[id(slot, "sw")], hit = c[id(slot, "hit")], sync = c[id(slot, "sync")];
   const ways = FOUR.map(n => { const b = key("", () => sw.setScaledValue(n)); hands.append(b); return b; });
@@ -520,6 +530,7 @@ const boxes = ALL.map(slot => {
     lit();
   } };
 });
+ALL.forEach(slot => FOUR.forEach(k => { const one = c[id(slot, "d" + (k + 1))]; one.valueChangedEvent.addListener(() => { if (!busy && inKey() && now(slot).plays && one.name === "Scale") say("In key, the Scale at the top is the one in use"); }); }));
 const lengths = () => boxes.forEach(b => FOUR.forEach(b.words)); c.tempo.valueChangedEvent.addListener(lengths);
 const refresh = () => { boxes.forEach(b => b.show()); grid.refresh(); small.light(); draw(); };
 
@@ -655,6 +666,21 @@ const newKey = key("New rack", e => e.shiftKey ? startBuiltIn() : startAgain(), 
 const initKey = longKey("Save as init", () => { racks.init = wrap(); const isKept = store.set(racks); if (isKept) saved(initKey); say(isKept ? "Saved as your init: New rack starts here" : NOT_KEPT); }, "Hold it down to keep what is on the panel as your init, which is what New rack starts from");
 initKey.classList.add("rk-init");
 at("topLeft").append(newKey, initKey);
+// The key. Free, it isn't used, so which one it is isn't shown.
+{
+
+  const two = make("div", "rk-keys"), rest = make("div", "rk-keys");
+  const modes = ["Free", "In key"].map((label, n) => { const b = key(label, () => c.in_key.setScaledValue(n), n ? "Keeps the source and Melody in one key, to play with other instruments. Pitch picks the octave" : "Pitch and Melody's own Scale go wherever you put them"); two.append(b); return b; });
+  const choice = (one, wide) => {
+    const el = make("div", "rk-choice"), word = make("b"), many = c[one].labels.length, step = by => c[one].setScaledValue((c[one].getScaledValue() + by + many) % many);
+    word.style.width = wide + "px"; el.append(make("span", "", c[one].name), key("\u2039", () => step(-1), `The ${c[one].name.toLowerCase()} before`), word, key("\u203a", () => step(1), `The next ${c[one].name.toLowerCase()}`));
+    const show = () => { Lab.write(word, c[one].labels[c[one].getScaledValue()]); boxes.forEach(b => FOUR.forEach(b.words)); }; c[one].valueChangedEvent.addListener(show); show(); rest.append(el);
+  };
+  choice("key", 44); choice("scale", 112);
+  const show = () => { modes.forEach((b, n) => b.classList.toggle("rk-on", n === c.in_key.getScaledValue())); rest.classList.toggle("rk-spare", !inKey()); boxes.forEach(b => b.show()); };
+  c.in_key.valueChangedEvent.addListener(() => { show(); say(inKey() ? `In key: ${KEYS[c.key.getScaledValue()]} ${KEY_SCALES[c.scale.getScaledValue()]}. Pitch picks the octave` : "Free: Pitch goes anywhere, and Melody has its own Scale"); });
+  show(); at("topLeft").append(two, rest);
+}
 const clockBox = make("div", "rk-clock own-box"); clockBox.append(make("b"), make("span", "", "BPM"));
 const tempo = pot("tempo", false), volume = pot("volume", false), outJack = make("div", "rk-jack"); outJack.append(make("i"), make("span", "", "In"));
 { const head = make("div", "rk-under"); head.style.alignSelf = "stretch"; head.append(make("span", "", "Output"), outJack); const two = make("div", "rk-two"); two.append(clockBox, volume.el); at("out").append(head, two); }

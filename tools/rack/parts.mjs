@@ -56,6 +56,9 @@ function windowOf(page) {
   swap("This browser won't keep it after the page is closed", "It couldn't be kept: the file can't be written");
   swap("  const rack = brought(kept);\n  busy = true;", "  const rack = brought(kept);\n  busy = true; window.rackLoads(true);");
   swap("  busy = false;\n  refresh();\n}\n// The built-in start", "  busy = false; window.rackLoads(false);\n  refresh();\n}\n// The built-in start");
+  // The key is a control like any other here: the project keeps it.
+  cut("  if (racks.song) for", "\n", ""); cut("  const keep = () => { racks.song", "  show(); at(\"topLeft\").append(two, rest);", "");
+  swap('word.textContent = c[one].labels[c[one].getScaledValue()]; boxes', 'Lab.write(word, c[one].labels[c[one].getScaledValue()]); boxes');
   // The glass is drawn when something on it has changed, not all the time.
   all("if (!live) draw();", "redraw();"); swap("if (!busy && !live) draw();", "if (!busy) redraw();");
   swap("saidAt = performance.now(); redraw();", "saidAt = performance.now(); redraw(); setTimeout(redraw, 4600);");
@@ -74,9 +77,9 @@ export function made() {
     const rows = parts.map(part => {
       const count = Math.max(1, part.ways?.length ?? 1), seen = [0, 1, 2, 3].map(() => []);
       const ways = Array.from({ length: count }, (_, way) => `{ { ${[0, 1, 2, 3].map(k => {
-        const d = dialOf(part, k, way); if (!d) return "{ 0.0, 0.0, false, 0 }";
+        const d = dialOf(part, k, way); if (!d) return "{ 0.0, 0.0, false, 0, false }";
         let which = seen[k].indexOf(d); if (which < 0) which = seen[k].push(d) - 1;
-        return `{ ${number(d.def)}, ${number(d.reach)}, ${!!d.steps}, ${which} }`;
+        return `{ ${number(d.def)}, ${number(d.reach)}, ${!!d.steps}, ${which}, ${!!d.root} }`;
       }).join(", ")} } }`);
       while (ways.length < 8) ways.push("{}");
       return `    { "${part.id}", ${part.switch?.labels.length ?? 1}, ${count}, ${part.dials.length}, ${part.late ?? 0}, ${!!part.rests}, ${!!part.plays}, ${!!part.pitched}, ${!!part.timed}, { {\n        ${ways.join(",\n        ")} } } }`;
@@ -93,12 +96,13 @@ export function made() {
 namespace capsule::parts
 {
 // Where a dial starts and how far movement pushes it at full, both of its travel. steps: it rests on note lengths, and movement doesn't step it. A dial that is something else
-// on another setting of the switch has another number there.
+// on another setting of the switch has another number there. root: a pitch, which picks only the octave when Rack is in key.
 struct DialSpec
 {
     double start, reach;
     bool steps;
     int which;
+    bool root;
 };
 // switches: how many places its switch has. ways: how many sets of dials. late: in samples. rests: a mover that rests at 0, not in the middle. plays: it plays the
 // source. pitched: a drone Melody can play. timed: it has Free and In time beside its switch, and its dials go by those.
